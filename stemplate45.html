@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Straddle Lab 45→21</title>
+  <script>/*CHARTJS*/</script>
+  <style>
+    /*CSS*/
+    .bet {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px
+    }
+
+    .bet .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      color: var(--ink-2)
+    }
+
+    .bet .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: -1px
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px
+    }
+
+    .stat-row div {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px
+    }
+
+    .stat-row b {
+      display: block;
+      font-size: 20px;
+      letter-spacing: -.01em
+    }
+
+    .stat-row span {
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .subhead {
+      font-size: 20px;
+      margin: 30px 0 12px;
+      font-weight: 800;
+      letter-spacing: -.01em
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--ink-2);
+      margin-left: 6px;
+      vertical-align: 2px
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="bar">
+    <div class="wrap">
+      <div class="brand"><i></i>Straddle Lab</div>
+      <div class="seg" id="segIdx" role="group" aria-label="Index">
+        <button data-v="NIFTY" aria-pressed="true">NIFTY</button>
+        <button data-v="BANKNIFTY" aria-pressed="false">BANKNIFTY</button>
+      </div>
+      <div class="seg" id="segUnit" role="group" aria-label="Units">
+        <button data-v="inr" aria-pressed="true">₹ / lot</button>
+        <button data-v="pts" aria-pressed="false">Points</button>
+        <button data-v="pct" aria-pressed="false">% margin</button>
+      </div>
+      <label class="lot">Lot qty <input id="lot" type="number" min="1" step="1" value="65"></label>
+      <button class="iconbtn" id="theme" title="Toggle light / dark" aria-label="Toggle light or dark theme">◐</button>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div class="wrap">
+      <div class="kicker" id="kicker">Backtest · NIFTY monthly options</div>
+      <h1>Sell the straddle at 45.<br><span class="dim">Exit at 21.</span></h1>
+      <p class="lede" id="lede"></p>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <section class="reveal">
+      <div class="round">The setup</div>
+      <h2>What exactly are we testing?</h2>
+      <p class="intro">The 45→21 rule from our strangle video, applied to the ATM straddle: sell the at-the-money call
+        and put of the monthly expiry ~45 days out, and get out at 21 days, before the expensive gamma weeks. Same rules
+        every month, no opinions.</p>
+      <div class="rules">
+        <div class="card">
+          <div class="rule">
+            <div class="n">1</div>
+            <div><b>Pick the monthly expiry ~45 days away</b><span>Enter at 10:00 AM on the trading day closest to 45
+                calendar days to expiry.</span></div>
+          </div>
+          <div class="rule">
+            <div class="n">2</div>
+            <div><b>Sell the ATM call and ATM put, same strike</b><span>ATM = the 100-point strike where the call and
+                put prices are closest (synthetic ATM).</span></div>
+          </div>
+          <div class="rule">
+            <div class="n">3</div>
+            <div><b>Close everything at 21 DTE</b><span>15:15 on the first trading day with 21 or fewer days left. Win
+                or lose, we're out. No stop, no target, no adjustment.</span></div>
+          </div>
+          <div class="rule">
+            <div class="n">4</div>
+            <div><b>Real costs, real data</b><span>1-minute option prices, slippage on every leg, STT, exchange charges,
+                GST, stamp duty and brokerage.</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Why 45 → 21? Theta vs gamma</h3>
+          <p class="note">Option time-value decays roughly with √(days left). The last 3 weeks pay the most theta, but
+            that's also where gamma (sensitivity to sudden moves) explodes, and an ATM straddle carries the most gamma
+            of all.</p>
+          <div id="decay"></div>
+          <div class="stat-row" id="betStats"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="reveal" id="r1">
+      <div class="round">Round 1 · Exit timing</div>
+      <h2>Does the 21-DTE exit matter for a straddle?</h2>
+      <p class="intro">Same entry at 45 DTE, same strike. The only difference is how long we hold. We also add the most
+        common Indian version: sell at the start of the monthly series and hold to expiry.</p>
+      <div class="card">
+        <h3>Cumulative P&amp;L by exit day <span class="note" style="font-weight:400" id="r1unit"></span></h3>
+        <p class="note">Daily mark-to-market at 15:15, so open-trade pain is included, not just closed trades.</p>
+        <div class="chart"><canvas id="c-r1"></canvas></div>
+        <div class="callouts" id="r1callouts"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="ctrl">
+          <h3 style="margin:0 auto 0 0">Entry DTE × Exit DTE grid</h3>
+          <label for="m-dte">Metric</label><select id="m-dte"></select>
+        </div>
+        <p class="note">ATM straddle, no stop or target. "Series start" = the day after the previous monthly expiry.
+          Each cell is a full backtest.</p>
+        <div id="heat-dte"></div>
+        <div class="axis-t">Exit DTE →</div>
+      </div>
+      <p class="big-takeaway" id="r1take"></p>
+    </section>
+
+    <section class="reveal" id="r2">
+      <div class="round">Round 2 · Stop losses</div>
+      <h2>Can a stop loss save the straddle?</h2>
+      <p class="intro">Two popular styles. <b>Combined stop</b>: exit everything when the total loss reaches X% of the
+        premium collected. <b>Leg stop</b> (the Indian favourite): each leg gets its own stop at X% above its sell
+        price; when one leg is stopped, the other keeps running. "+ cost" moves the surviving leg's stop to its entry
+        price.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>Annual return on margin</h3>
+          <p class="note">Simple average per year, % of approximate margin blocked.</p>
+          <div class="chart md"><canvas id="c-s-ret"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Worst drawdown</h3>
+          <p class="note">Peak-to-trough on daily mark-to-market, % of margin.</p>
+          <div class="chart md"><canvas id="c-s-dd"></canvas></div>
+        </div>
+      </div>
+      <p class="big-takeaway" id="r2take"></p>
+    </section>
+
+    <section class="reveal" id="r3">
+      <div class="round">Round 3 · Targets, adjustments &amp; hedges</div>
+      <h2>Booking early, re-centring, or buying wings</h2>
+      <p class="intro">Every other popular "improvement" tested on the 45→21 straddle. Arrows show the change versus the
+        plain 45→21.</p>
+      <div class="grid3" id="mcards"></div>
+    </section>
+
+    <section class="reveal" id="r4">
+      <div class="round">Round 4 · Volatility</div>
+      <h2>Does it matter how expensive the straddle is?</h2>
+      <p class="intro">IV rank compares today's implied volatility with its last-12-month range. High IV rank = premium
+        is rich. Low = premium is cheap.</p>
+      <div class="grid2" id="ivcards"></div>
+    </section>
+
+    <section class="reveal" id="r5">
+      <div class="round">Round 5 · The other side</div>
+      <h2>What if you <em style="font-style:normal;color:var(--s2)">bought</em> the straddle instead?</h2>
+      <p class="intro">Every trade has a buyer. Same strike, same day, same costs, but long instead of short.</p>
+      <div class="card">
+        <h3>Seller vs buyer <span class="note" style="font-weight:400" id="r5unit"></span></h3>
+        <p class="note">Daily mark-to-market. The buyer is measured on the same capital as the seller (≈12% of notional
+          per lot), so % returns are comparable.</p>
+        <div class="chart"><canvas id="c-r5"></canvas></div>
+      </div>
+      <p class="big-takeaway" id="r5take"></p>
+    </section>
+
+    <section class="reveal" id="r6">
+      <div class="round">Round 6 · Straddle vs strangle</div>
+      <h2>Straddle or strangle at 45→21?</h2>
+      <p class="intro">Same timing, different strikes: the ATM straddle against the 16Δ strangle from our last video,
+        plus the popular series-start → expiry straddle for reference.</p>
+      <div class="card">
+        <h3>Cumulative P&amp;L <span class="note" style="font-weight:400" id="r6unit"></span></h3>
+        <p class="note">Daily mark-to-market at 15:15.</p>
+        <div class="chart"><canvas id="c-r6"></canvas></div>
+      </div>
+      <div class="tablewrap" style="margin-top:16px">
+        <table id="vs" style="min-width:760px"></table>
+      </div>
+    </section>
+
+    <section class="reveal" id="r7">
+      <div class="round">Playground</div>
+      <h2>Compare any variations</h2>
+      <p class="intro">Tap to add or remove (up to 5). Click any row in the leaderboard below to add it here too.</p>
+      <div class="card">
+        <div class="chips" id="chips"></div>
+        <div class="chart"><canvas id="c-play"></canvas></div>
+        <h3 style="margin-top:18px">Drawdown from peak</h3>
+        <div class="chart sm"><canvas id="c-dd"></canvas></div>
+      </div>
+    </section>
+
+    <section class="reveal" id="r8">
+      <div class="round">Every single trade</div>
+      <h2>Cycle by cycle</h2>
+      <div class="card">
+        <div class="ctrl">
+          <h3 style="margin:0 auto 0 0">P&amp;L per monthly cycle</h3>
+          <label for="trSel">Variation</label><select id="trSel"></select>
+        </div>
+        <p class="note" id="trNote"></p>
+        <div class="chart"><canvas id="c-tr"></canvas></div>
+      </div>
+      <h3 class="subhead">Hall of pain: the 5 worst 45→21 trades</h3>
+      <div class="pain" id="pain"></div>
+    </section>
+
+    <section class="reveal" id="r9">
+      <div class="round">Consistency</div>
+      <h2>Year by year</h2>
+      <p class="intro">Return on margin by calendar year of exit.</p>
+      <div class="tablewrap">
+        <table class="yr" id="yr"></table>
+      </div>
+    </section>
+
+    <section class="reveal" id="r10">
+      <div class="round">Leaderboard</div>
+      <h2>All variations, ranked</h2>
+      <p class="intro">Click a column to sort. Click a row to add it to the Playground. Buyer rows use the same capital
+        as the seller (≈12% of notional), so all % columns are comparable.</p>
+      <div class="tablewrap">
+        <table id="lb"></table>
+      </div>
+    </section>
+
+    <section class="reveal" id="r11">
+      <div class="round">Second opinion</div>
+      <h2>NIFTY vs BANKNIFTY</h2>
+      <p class="intro">If an edge is real it should show up on a different index too. Same rules, same costs, run
+        independently.</p>
+      <div class="tablewrap">
+        <table id="cmp" style="min-width:760px"></table>
+      </div>
+    </section>
+
+    <section class="reveal" id="r12">
+      <div class="round">Verdict</div>
+      <h2>What the data says</h2>
+      <div class="takes" id="takes"></div>
+    </section>
+
+    <section class="reveal">
+      <div class="round">Methodology &amp; caveats</div>
+      <h2>How this was tested</h2>
+      <div class="method" id="method"></div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">Backtest for education only, not investment advice. Past performance does not guarantee future
+      results. Options selling carries unlimited risk.</div>
+  </footer>
+
+  <script>/*DATA*/</script>
+  <script>
+    (function () {
+      const D = window.BT;
+      const NAMES = {
+        base: 'Straddle 45→21', g45_14: 'Exit at 14 DTE', g45_7: 'Exit at 7 DTE', g45_3: 'Exit at 3 DTE', g45_0: 'Hold to expiry', series: 'Series start → expiry', s_x14: 'Series start → 14 DTE', s_x7: 'Series start → 7 DTE', s_x3: 'Series start → 3 DTE',
+        sl25: 'Combined stop 25%', sl50: 'Combined stop 50%', sl100: 'Combined stop 100%',
+        lsl25: 'Leg stop 25%', lsl50: 'Leg stop 50%', lsl100: 'Leg stop 100%', lsl25c: 'Leg stop 25% + cost', lsl50c: 'Leg stop 50% + cost',
+        pt25: '25% profit target', pt50: '50% profit target', pt75: '75% profit target', pt50_sl50: '50% target + 50% stop', pt25_sl50: '25% target + 50% stop',
+        adj2: 'Re-centre at 2% move', adj3: 'Re-centre at 3% move', adj4: 'Re-centre at 4% move',
+        fly3: 'Iron fly ±3% wings', fly5: 'Iron fly ±5% wings', fly8: 'Iron fly ±8% wings', fly5_pt25: 'Iron fly ±5% + 25% target',
+        ivr30: 'Only if IV rank ≥ 30', ivr50: 'Only if IV rank ≥ 50', ivr_lt30: 'Only if IV rank < 30',
+        long: 'Long straddle 45→21', long_hold: 'Long, hold to expiry', long_pt50: 'Long + 50% target', long_ivr_lt30: 'Long only if IV rank < 30'
+      };
+      const GROUP = {
+        base: 'Baseline', g45_14: 'Exit timing', g45_7: 'Exit timing', g45_3: 'Exit timing', g45_0: 'Exit timing', series: 'Timing', s_x14: 'Timing', s_x7: 'Timing', s_x3: 'Timing', sl25: 'Combined stop', sl50: 'Combined stop', sl100: 'Combined stop',
+        lsl25: 'Leg stop', lsl50: 'Leg stop', lsl100: 'Leg stop', lsl25c: 'Leg stop', lsl50c: 'Leg stop', pt25: 'Profit target', pt50: 'Profit target', pt75: 'Profit target', pt50_sl50: 'Target + stop', pt25_sl50: 'Target + stop',
+        adj2: 'Adjustment', adj3: 'Adjustment', adj4: 'Adjustment', fly3: 'Defined risk', fly5: 'Defined risk', fly8: 'Defined risk', fly5_pt25: 'Defined risk', ivr30: 'IV filter', ivr50: 'IV filter', ivr_lt30: 'IV filter',
+        long: 'Buyer', long_hold: 'Buyer', long_pt50: 'Buyer', long_ivr_lt30: 'Buyer'
+      };
+      const LONGK = new Set(['long', 'long_hold', 'long_pt50', 'long_ivr_lt30']);
+      const EVENTS = {
+        NIFTY: {
+          '2020-03-26': 'COVID crash', '2020-04-30': 'COVID rebound', '2023-12-28': 'State-election rally', '2026-03-30': 'March 2026 sell-off', '2024-10-31': 'Oct 2024 FII sell-off',
+          '2025-04-30': 'US tariff shock', '2024-06-27': 'Election-result week', '2020-11-26': 'Nov 2020 vaccine rally', '2021-02-25': 'Budget 2021 rally', '2022-02-24': 'Russia–Ukraine war'
+        },
+        BANKNIFTY: {
+          '2020-03-26': 'COVID crash', '2020-04-30': 'COVID rebound', '2023-12-28': 'State-election rally', '2026-03-30': 'March 2026 sell-off', '2024-10-31': 'Oct 2024 FII sell-off',
+          '2025-04-30': 'US tariff shock', '2024-06-27': 'Election-result week', '2020-11-26': 'Nov 2020 vaccine rally', '2021-02-25': 'Budget 2021 rally'
+        }
+      };
+      const LOTDEF = { NIFTY: 65, BANKNIFTY: 30 };
+      let IDX = 'NIFTY', UNIT = 'inr', LOT = { ...LOTDEF };
+      let play = ['base', 'g45_0', 'series', 'strangle'];
+      let trSel = 'base';
+      const charts = {};
+      const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+      const SL = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
+      const V = k => k === 'strangle' ? D[IDX].strangle : D[IDX].v[k];
+      const G = k => D[IDX].grid[k] || D[IDX].v[k];
+      const nf = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+      function nm(k) { return k === 'strangle' ? 'Strangle 16Δ 45→21 (last video)' : NAMES[k] }
+      function inr(x, compact) {
+        const a = Math.abs(x), s = x < 0 ? '−' : '';
+        if (compact || a >= 1e5) { if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(2) + ' Cr'; if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(a >= 1e6 ? 1 : 2) + ' L'; if (a >= 1e3 && compact) return s + '₹' + (a / 1e3).toFixed(0) + 'K'; }
+        return s + '₹' + nf.format(a);
+      }
+      function fmt(pts, rom, opt = {}) {
+        const sign = opt.sign ? (x => x > 0 ? '+' : '') : (() => '');
+        if (UNIT === 'pct') return (rom == null ? '–' : (sign(rom) + (rom < 0 ? '−' : '') + Math.abs(rom).toFixed(1) + '%'));
+        if (UNIT === 'pts') return sign(pts) + (pts < 0 ? '−' : '') + nf.format(Math.abs(pts)) + ' pts';
+        const r = pts * LOT[IDX]; return sign(r) + inr(r, opt.compact);
+      }
+      function money(pts, opt = {}) { const r = pts * LOT[IDX]; return UNIT === 'pts' ? ((opt.sign && pts > 0 ? '+' : '') + (pts < 0 ? '−' : '') + nf.format(Math.abs(pts)) + ' pts') : ((opt.sign && r > 0 ? '+' : '') + inr(r)); }
+      function axisFmt(v) { if (UNIT === 'pct') return v + '%'; if (UNIT === 'pts') return nf.format(v); return inr(v, true); }
+      function unitLabel() { return UNIT === 'pct' ? '% of margin' : UNIT === 'pts' ? 'index points per 1 qty' : '₹ for 1 lot of ' + LOT[IDX] + ' qty' }
+      function series(k, unit = UNIT) { const s = V(k); if (unit === 'pct') return s.eq; if (unit === 'pts') return s.eqp; return s.eqp.map(x => x * LOT[IDX]); }
+      function cls(x) { return x > 0 ? 'pos' : x < 0 ? 'neg' : '' }
+      function sg(x) { return x > 0 ? '+' : '' }
+      function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); return charts[id]; }
+      function setDefaults() { Chart.defaults.font.family = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'; Chart.defaults.font.size = 12; Chart.defaults.color = css('--muted'); Chart.defaults.borderColor = css('--grid'); }
+      function tip() { return { backgroundColor: css('--surface-2'), titleColor: css('--ink'), bodyColor: css('--ink-2'), borderColor: css('--border'), borderWidth: 1, padding: 12, cornerRadius: 10, boxPadding: 5, usePointStyle: true, titleFont: { weight: '700' } }; }
+      const crosshair = { id: 'crosshair', afterDatasetsDraw(c) { const a = c.tooltip && c.tooltip.getActiveElements(); if (!a || !a.length) return; const x = a[0].element.x, { top, bottom } = c.chartArea, ctx = c.ctx; ctx.save(); ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.restore(); } };
+      const zeroLine = { id: 'zeroLine', beforeDatasetsDraw(c) { const y = c.scales.y; if (!y || y.min > 0 || y.max < 0) return; const py = y.getPixelForValue(0), { left, right } = c.chartArea, ctx = c.ctx; ctx.save(); ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke(); ctx.restore(); } };
+      const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const dlab = s => { const [y, m, d] = s.split('-'); return +d + ' ' + MON[+m - 1] + ' ' + y };
+      const mlab = s => { const [y, m] = s.split('-'); return MON[+m - 1] + ' ' + y.slice(2) };
+      function fmtSeries(y, unit = UNIT) { if (unit === 'pct') return (y > 0 ? '+' : '') + y.toFixed(1) + '%'; if (unit === 'pts') return (y > 0 ? '+' : '') + nf.format(y) + ' pts'; return (y > 0 ? '+' : '') + inr(y); }
+      function yearTicks(days) { return function (v, i) { const l = days[i]; return (l.slice(5, 7) === '01' && days[i - 1] && days[i - 1].slice(5, 7) !== '01') ? l.slice(0, 4) : null; }; }
+      function lineChart(id, keys, colors, opts = {}) {
+        const days = D[IDX].days, unit = opts.unit || UNIT;
+        const ds = keys.map((k, i) => ({ label: nm(k), data: series(k, unit), borderColor: colors[i], backgroundColor: colors[i], borderWidth: k === 'base' ? 2.5 : 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface'), tension: 0, borderDash: k === 'strangle' ? [6, 4] : [] }));
+        return mk(id, {
+          type: 'line', data: { labels: days, datasets: ds }, plugins: [crosshair, zeroLine], options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' }, interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'top', align: 'start', labels: { usePointStyle: true, pointStyle: 'line', color: css('--ink-2'), padding: 16, font: { size: 13 } } },
+              tooltip: { ...tip(), itemSort: (a, b) => b.parsed.y - a.parsed.y, callbacks: { title: it => dlab(it[0].label), label: c => ' ' + c.dataset.label + ':  ' + fmtSeries(c.parsed.y, unit) } }
+            },
+            scales: {
+              x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { autoSkip: false, maxRotation: 0, callback: yearTicks(days) } },
+              y: { grid: { color: css('--grid') }, border: { display: false }, ticks: { callback: v => unit === 'pct' ? v + '%' : unit === 'pts' ? nf.format(v) : inr(v, true), maxTicksLimit: 7 } }
+            }
+          }
+        });
+      }
+
+      // ---------- hero ----------
+      function countUp(el, to, render, dur = 1100) { const t0 = performance.now(); const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = render(to * e); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+      function hero() {
+        const b = V('base');
+        document.getElementById('kicker').textContent = 'Backtest · ' + IDX + ' monthly options · ' + mlab(b.trades[0][1]) + ' – ' + mlab(b.trades[b.trades.length - 1][2]);
+        document.getElementById('lede').innerHTML = `The ATM short straddle, entered at 45 DTE and closed at 21 DTE, tested on <b>${b.n} monthly cycles</b> of real 1-minute ${IDX} option data. Then <b>50+ popular variations</b>: exit timing, stop losses, targets, adjustments, iron flies, IV filters, and the buyer's side.`;
+        const tot = UNIT === 'pct' ? b.total_rom : UNIT === 'pts' ? b.total_pts : b.total_pts * LOT[IDX];
+        const tiles = [
+          { lab: 'Net P&L, straddle 45→21', to: tot, r: x => UNIT === 'pct' ? (sg(x) + x.toFixed(0) + '%') : UNIT === 'pts' ? (sg(x) + nf.format(x)) : (sg(x) + inr(x)), sub: unitLabel() + ' · after costs', c: cls(tot) },
+          { lab: 'Win rate', to: b.win, r: x => x.toFixed(0) + '%', sub: `${Math.round(b.win * b.n / 100)} of ${b.n} cycles profitable` },
+          { lab: 'Annual return on margin', to: b.ann_rom, r: x => sg(x) + x.toFixed(1) + '%', sub: 'simple, ~1 lot of margin', c: cls(b.ann_rom) },
+          { lab: 'Worst drawdown', to: UNIT === 'pct' ? b.maxdd_rom : UNIT === 'pts' ? b.maxdd_pts : b.maxdd_pts * LOT[IDX], r: x => UNIT === 'pct' ? '−' + Math.abs(x).toFixed(0) + '%' : UNIT === 'pts' ? '−' + nf.format(Math.abs(x)) : inr(x), sub: 'peak-to-trough, mark-to-market', c: 'neg' }
+        ];
+        document.getElementById('tiles').innerHTML = tiles.map((t, i) => `<div class="tile"><div class="lab">${t.lab}</div><div class="val ${t.c || ''}" id="tv${i}">0</div><div class="sub">${t.sub}</div></div>`).join('');
+        tiles.forEach((t, i) => countUp(document.getElementById('tv' + i), t.to, t.r));
+      }
+
+      // ---------- decay svg ----------
+      function decay() {
+        const W = 520, H = 230, pl = 44, pr = 14, pt = 18, pb = 34, x = d => pl + (60 - d) / 60 * (W - pl - pr), y = v => pt + (1 - v) * (H - pt - pb);
+        let p = ''; for (let d = 60; d >= 0; d -= 0.5) { p += (d === 60 ? 'M' : 'L') + x(d).toFixed(1) + ' ' + y(Math.sqrt(d / 60)).toFixed(1) + ' '; }
+        let g = ''; for (let d = 60; d >= 0; d -= 0.5) { const v = 1 / Math.sqrt(Math.max(d, 0.6)); g += (d === 60 ? 'M' : 'L') + x(d).toFixed(1) + ' ' + y(Math.min(1, v / (1 / Math.sqrt(0.6)))).toFixed(1) + ' '; }
+        const v45 = Math.sqrt(45 / 60), v21 = Math.sqrt(21 / 60);
+        const capt = Math.round((1 - Math.sqrt(21 / 45)) * 100);
+        document.getElementById('decay').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Option value decays with the square root of time; gamma rises sharply in the last 21 days">
+  <rect x="${x(21)}" y="${pt}" width="${x(0) - x(21)}" height="${H - pt - pb}" fill="var(--neg)" opacity=".10"/>
+  <rect x="${x(45)}" y="${pt}" width="${x(21) - x(45)}" height="${H - pt - pb}" fill="var(--s1)" opacity=".10"/>
+  <line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="var(--axis)"/>
+  ${[60, 45, 30, 21, 7, 0].map(d => `<text x="${x(d)}" y="${H - pb + 18}" font-size="11" fill="var(--muted)" text-anchor="middle">${d}</text>`).join('')}
+  <text x="${(pl + W - pr) / 2}" y="${H - 2}" font-size="11" fill="var(--muted)" text-anchor="middle">Days to expiry</text>
+  <path d="${g}" fill="none" stroke="var(--neg)" stroke-width="2" stroke-dasharray="0" opacity=".85"/>
+  <path d="${p}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>
+  <circle cx="${x(45)}" cy="${y(v45)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+  <circle cx="${x(21)}" cy="${y(v21)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+  <text x="${x(45) + 8}" y="${y(v45) - 8}" font-size="12" fill="var(--ink)" font-weight="700">SELL</text>
+  <text x="${x(21) + 8}" y="${y(v21) - 8}" font-size="12" fill="var(--ink)" font-weight="700">EXIT</text>
+  <text x="${(x(45) + x(21)) / 2}" y="${pt + 16}" font-size="11.5" fill="var(--ink-2)" text-anchor="middle">~${capt}% of time value</text>
+  <text x="${(x(21) + x(0)) / 2}" y="${pt + 16}" font-size="11.5" fill="var(--ink-2)" text-anchor="middle">gamma zone</text>
+  <g font-size="11.5" fill="var(--ink-2)"><line x1="${pl}" x2="${pl + 18}" y1="${H - pb - 56}" y2="${H - pb - 56}" stroke="var(--s1)" stroke-width="2.5"/><text x="${pl + 24}" y="${H - pb - 52}">Option time value</text>
+  <line x1="${pl}" x2="${pl + 18}" y1="${H - pb - 38}" y2="${H - pb - 38}" stroke="var(--neg)" stroke-width="2"/><text x="${pl + 24}" y="${H - pb - 34}">Gamma (move risk)</text></g>
+  </svg>`;
+      }
+
+      function betStats() {
+        const b = V('base'), T = b.trades;
+        const prem = T.reduce((a, t) => a + t[7] / t[3] * 100, 0) / T.length;
+        const mv = T.reduce((a, t) => a + Math.abs(t[6]), 0) / T.length;
+        document.getElementById('betStats').innerHTML = `<div><b>${prem.toFixed(1)}%</b><span>avg premium collected (of index)</span></div><div><b>${mv.toFixed(1)}%</b><span>avg index move while in the trade</span></div><div><b>${b.avg_days.toFixed(0)} days</b><span>avg time in the trade</span></div>`;
+      }
+      // ---------- round 1 ----------
+      function r1() {
+        lineChart('c-r1', ['base', 'g45_14', 'g45_7', 'g45_0', 'series'], [css('--s1'), css('--s3'), css('--s4'), css('--s2'), css('--s7')]);
+        document.getElementById('r1unit').textContent = '· ' + unitLabel();
+        const b = V('base').trades, h = Object.fromEntries(V('g45_0').trades.map(t => [t[0], t]));
+        const diffs = b.filter(t => h[t[0]]).map(t => ({ e: t[0], b: t, h: h[t[0]], d: t[8] - h[t[0]][8] })).sort((a, c) => c.d - a.d).slice(0, 3);
+        document.getElementById('r1callouts').innerHTML = diffs.map(x => `<div class="callout"><b>${(EVENTS[IDX] || {})[x.e] || ('Expiry ' + dlab(x.e))}</b><span>21-DTE exit: <b class="${cls(x.b[8])}" style="display:inline">${fmt(x.b[8], x.b[9], { sign: 1 })}</b> · Held to expiry: <b class="${cls(x.h[8])}" style="display:inline">${fmt(x.h[8], x.h[9], { sign: 1 })}</b></span></div>`).join('');
+        const base = V('base'), he = V('g45_0'), se = V('series');
+        document.getElementById('r1take').innerHTML = `Holding the same 45-DTE straddles to expiry turns <em>${fmt(base.total_pts, base.total_rom, { sign: 1 })}</em> into <em>${fmt(he.total_pts, he.total_rom, { sign: 1 })}</em>. The popular series-start → expiry straddle: ${fmt(se.total_pts, se.total_rom, { sign: 1 })}.`;
+      }
+      const HEAT_ROWS = [30, 38, 45, 52, 60, 'S'], HEAT_COLS = [21, 14, 7, 3, 0];
+      function hkey(e, x) { if (e === 'S') return x === 0 ? 'series' : (x === 21 ? '__none' : `s_x${x}`); if (e === 45 && x === 21) return 'base'; return `g${e}_${x}`; }
+
+      // ---------- heatmaps ----------
+      const METRICS = { ann_rom: { l: 'Annual return % (on margin)', f: v => (v > 0 ? '+' : '') + v.toFixed(1) + '%' }, sharpe: { l: 'Sharpe ratio (monthly)', f: v => v.toFixed(2) }, win: { l: 'Win rate %', f: v => v.toFixed(0) + '%', center: 50 }, maxdd_rom: { l: 'Worst drawdown % (on margin)', f: v => v.toFixed(0) + '%' }, total_pts: { l: 'Net P&L (points)', f: v => (v > 0 ? '+' : '') + nf.format(v) } };
+      function heatColor(v, max, center = 0) { const t = Math.max(-1, Math.min(1, (v - center) / max)); const col = t >= 0 ? css('--pos') : css('--neg'); const a = Math.round(Math.abs(t) * 0.85 * 255).toString(16).padStart(2, '0'); return `linear-gradient(${col}${a},${col}${a}), var(--mid)`; }
+      function heat(el, rows, cols, keyfn, metric, rowLab, colLab) {
+        const vals = []; rows.forEach(r => cols.forEach(c => { const s = G(keyfn(r, c)); if (s && s[metric] != null) vals.push(s[metric]); }));
+        const M = METRICS[metric], center = M.center || 0, max = Math.max(...vals.map(v => Math.abs(v - center))) || 1, best = Math.max(...vals);
+        let h = `<div class="heat" style="grid-template-columns:${innerWidth < 640 ? 72 : 110}px repeat(${cols.length},1fr)"><div></div>` + cols.map(c => `<div class="h">${colLab(c)}</div>`).join('');
+        rows.forEach(r => {
+          h += `<div class="h rh">${rowLab(r)}</div>`; cols.forEach(c => {
+            const k = keyfn(r, c), s = G(k);
+            if (!s || s[metric] == null) { h += `<div class="c" style="background:var(--surface-2);color:var(--muted)">–</div>`; return; }
+            const v = s[metric];
+            h += `<div class="c ${v === best ? 'best' : ''}" style="background:${heatColor(v, max, center)}" title="${rowLab(r)} / ${colLab(c)}: ${M.l} ${M.f(v)} · ${s.n} trades · win ${s.win}% · net ${fmt(s.total_pts, s.total_rom, { sign: 1 })}">${M.f(v)}<small>${s.win.toFixed(0)}% win</small></div>`;
+          });
+        });
+        document.getElementById(el).innerHTML = h + '</div>';
+      }
+      function renderHeats() {
+        const s = document.getElementById('m-dte'); if (!s.options.length) { s.innerHTML = Object.entries(METRICS).map(([k, m]) => `<option value="${k}" ${k === 'ann_rom' ? 'selected' : ''}>${m.l}</option>`).join(''); s.onchange = renderHeats; }
+        heat('heat-dte', HEAT_ROWS, HEAT_COLS, hkey, s.value, e => e === 'S' ? 'Series start' : `Enter ${e} DTE`, x => x === 0 ? 'Expiry' : `${x} DTE`);
+      }
+
+      // ---------- round 2 ----------
+      function barChart(id, labels, data, colors, yf, tipf) {
+        return mk(id, {
+          type: 'bar', data: { labels, datasets: [{ data, backgroundColor: colors, borderRadius: 4, borderSkipped: 'start', maxBarThickness: 44, categoryPercentage: .7 }] }, plugins: [zeroLine],
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 800 }, plugins: { legend: { display: false }, tooltip: { ...tip(), callbacks: { title: it => NAMES[STOPK[it[0].dataIndex]], label: tipf } } },
+            scales: { x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { color: css('--ink-2'), font: { size: 11.5 }, maxRotation: 0, autoSkip: false } }, y: { grid: { color: css('--grid') }, border: { display: false }, ticks: { callback: yf } } }
+          }
+        });
+      }
+      const valLabels = {
+        id: 'valLabels', afterDatasetsDraw(c, _, o) {
+          const ctx = c.ctx; ctx.save(); ctx.fillStyle = css('--ink'); ctx.font = '600 11.5px system-ui'; ctx.textAlign = 'center';
+          c.getDatasetMeta(0).data.forEach((b, i) => { const v = c.data.datasets[0].data[i]; ctx.textBaseline = v >= 0 ? 'bottom' : 'top'; ctx.fillText(o.f(v), b.x, v >= 0 ? b.y - 4 : b.y + 4); }); ctx.restore();
+        }
+      };
+      const STOPK = ['base', 'sl25', 'sl50', 'sl100', 'lsl25', 'lsl50', 'lsl100', 'lsl25c', 'lsl50c'];
+      const STOPL = [['None'], ['All', '25%'], ['All', '50%'], ['All', '100%'], ['Leg', '25%'], ['Leg', '50%'], ['Leg', '100%'], ['Leg 25%', '+cost'], ['Leg 50%', '+cost']];
+      function r2() {
+        const col = STOPK.map(k => k === 'base' ? css('--s1') : (V(k).ann_rom >= 0 ? css('--pos') : css('--bar')));
+        const c1 = barChart('c-s-ret', STOPL, STOPK.map(k => V(k).ann_rom), col, v => v + '%', c => ` ${c.parsed.y.toFixed(1)}% per year · Sharpe ${(V(STOPK[c.dataIndex]).sharpe ?? 0).toFixed(2)} · ${V(STOPK[c.dataIndex]).win}% wins`);
+        c1.config.plugins.push(valLabels); c1.options.plugins.valLabels = { f: v => v.toFixed(0) + '%' }; c1.options.layout = { padding: { top: 20, bottom: 20 } }; c1.update();
+        const c2 = barChart('c-s-dd', STOPL, STOPK.map(k => V(k).maxdd_rom), STOPK.map(k => k === 'base' ? css('--s1') : css('--neg')), v => v + '%', c => ` ${c.parsed.y.toFixed(1)}% of margin`);
+        c2.config.plugins.push(valLabels); c2.options.plugins.valLabels = { f: v => v.toFixed(0) + '%' }; c2.options.layout = { padding: { bottom: 20 } }; c2.update();
+        const best = STOPK.slice(1).map(k => ({ k, s: V(k) })).sort((a, b) => (b.s.sharpe ?? -9) - (a.s.sharpe ?? -9))[0], b = V('base');
+        const legs = ['lsl25', 'lsl50', 'lsl100', 'lsl25c', 'lsl50c'].filter(k => V(k).ann_rom > 0).length, combs = ['sl25', 'sl50', 'sl100'].filter(k => V(k).ann_rom > 0).length;
+        document.getElementById('r2take').innerHTML = `Best stop on ${IDX}: <em>${NAMES[best.k]}</em>, ${fmt(best.s.total_pts, best.s.total_rom, { sign: 1 })} (Sharpe ${(best.s.sharpe ?? 0).toFixed(2)}) vs ${fmt(b.total_pts, b.total_rom, { sign: 1 })} (Sharpe ${(b.sharpe ?? 0).toFixed(2)}) with no stop. Worst drawdown ${best.s.maxdd_rom.toFixed(0)}% vs ${b.maxdd_rom.toFixed(0)}%. ${legs} of 5 leg-stop versions were profitable, vs ${combs} of 3 combined stops.`;
+      }
+
+      // ---------- cards ----------
+      const MC = [
+        { k: 'pt25', tag: 'Profit target', d: 'Book the trade once 25% of the premium is captured. Otherwise exit at 21 DTE.' },
+        { k: 'pt50', tag: 'Profit target', d: 'Book at 50% of the premium. The classic option-seller rule.' },
+        { k: 'pt50_sl50', tag: 'Target + stop', d: 'Book at 50% profit, or exit if the loss reaches 50% of the premium, whichever comes first.' },
+        { k: 'adj3', tag: 'Adjustment', d: 'If the index moves 3% away from the strike, close the straddle and sell a fresh ATM one (up to 4 times).' },
+        { k: 'adj4', tag: 'Adjustment', d: 'Same idea with more room: re-centre only after a 4% move.' },
+        { k: 'adj2', tag: 'Adjustment', d: 'Tight re-centring at a 2% move. More trades, more costs.' },
+        { k: 'fly5', tag: 'Defined risk', d: 'Buy wings 5% away to turn it into an iron fly. Capped loss and much lower margin.' },
+        { k: 'fly3', tag: 'Defined risk', d: 'Tighter 3% wings: a smaller maximum loss, but more premium given away.' },
+        { k: 'fly5_pt25', tag: 'Defined risk', d: 'Iron fly with 5% wings plus a quick 25% profit target.' }
+      ];
+      const IVC = [
+        { k: 'ivr30', tag: 'Sell rich premium', d: 'Only sell when IV rank at entry is 30 or higher.' },
+        { k: 'ivr50', tag: 'Sell very rich premium', d: 'Only when IV rank is 50 or higher. Very few trades.' },
+        { k: 'ivr_lt30', tag: 'Sell cheap premium', d: 'The flip side: only the months when IV rank was below 30.' },
+        { k: 'long_ivr_lt30', tag: 'Buy cheap premium', d: 'Buy (not sell) the straddle, only when IV rank is below 30.', long: 1 }
+      ];
+      function arrow(v, b, better, f) { const d = v - b; if (Math.abs(d) < 1e-9) return ''; const good = better === 'hi' ? d > 0 : d < 0; return `<span class="d ${good ? 'pos' : 'neg'}">${d > 0 ? '▲' : '▼'} ${f(Math.abs(d))}</span>`; }
+      function cards(el, list) {
+        const b = V('base');
+        document.getElementById(el).innerHTML = list.map(m => {
+          const s = V(m.k); if (!s) return '';
+          const score = (s.sharpe ?? 0) - (b.sharpe ?? 0); const vb = score > 0.1 ? 'good' : score < -0.1 ? 'bad' : 'mixed'; const vt = vb === 'good' ? 'Better than plain 45→21' : vb === 'bad' ? 'Worse than plain 45→21' : 'Roughly the same';
+          const prof = s.total_pts > 0;
+          return `<div class="mcard"><div class="tag">${m.tag}</div><h4>${NAMES[m.k]}</h4><p>${m.d}</p>
+    <div class="mrow"><span>Trades · win rate</span><b>${s.n} · ${s.win.toFixed(0)}%${arrow(s.win, b.win, 'hi', x => x.toFixed(0) + 'pp')}</b></div>
+    <div class="mrow"><span>Net P&amp;L</span><b class="${cls(s.total_pts)}">${money(s.total_pts, { sign: 1 })}</b></div>
+    <div class="mrow"><span>Avg per trade</span><b>${money(s.avg_pts, { sign: 1 })}${arrow(s.avg_pts, b.avg_pts, 'hi', x => money(x))}</b></div>
+    <div class="mrow"><span>Worst single trade</span><b>${money(s.worst)}</b></div>
+    <div class="mrow"><span>Sharpe</span><b>${(s.sharpe ?? 0).toFixed(2)}${arrow(s.sharpe ?? 0, b.sharpe ?? 0, 'hi', x => x.toFixed(2))}</b></div>
+    <span class="verdict-badge ${vb}">${vt}</span>${prof ? '' : '<span class="pill">still a net loser</span>'}</div>`;
+        }).join('');
+      }
+
+      // ---------- round 5: buyer ----------
+      function r5() {
+        const u = UNIT === 'pct' ? 'inr' : UNIT;
+        lineChart('c-r5', ['base', 'long', 'long_hold', 'long_ivr_lt30'], [css('--s1'), css('--s2'), css('--s4'), css('--s5')], { unit: u });
+        document.getElementById('r5unit').textContent = '· ' + (u === 'pts' ? 'index points per 1 qty' : '₹ for 1 lot of ' + LOT[IDX] + ' qty');
+        const b = V('base'), l = V('long'), li = V('long_ivr_lt30');
+        const lh = V('long_hold');
+        document.getElementById('r5take').innerHTML = `Buying the same 45→21 straddle: <em>${money(l.total_pts, { sign: 1 })}</em>, vs ${money(b.total_pts, { sign: 1 })} for the seller. Buying and holding to expiry: ${money(lh.total_pts, { sign: 1 })}. Buying only when IV rank was below 30: ${money(li.total_pts, { sign: 1 })} from ${li.n} trades.`;
+      }
+
+      // ---------- round 6: vs strangle ----------
+      function r6() {
+        const keys = ['base', 'strangle', 'series'];
+        lineChart('c-r6', keys, [css('--s1'), css('--s3'), css('--s4')]);
+        document.getElementById('r6unit').textContent = '· ' + unitLabel();
+        const m = [['n', 'Trades', v => v], ['win', 'Win %', v => v.toFixed(0) + '%'], ['total_pts', 'Net P&L', null], ['ann_rom', 'Return / yr', v => v.toFixed(1) + '%'], ['maxdd_rom', 'Max DD', v => v.toFixed(0) + '%'], ['sharpe', 'Sharpe', v => (v ?? 0).toFixed(2)]];
+        let h = '<thead><tr><th>Strategy</th>' + m.map(x => `<th>${x[1]}</th>`).join('') + '</tr></thead><tbody>';
+        keys.forEach(k => { const s = V(k); h += `<tr class="${k === 'base' ? 'hl' : ''}" style="cursor:default"><td><b>${nm(k)}</b></td>` + m.map(x => { const v = s[x[0]]; if (x[0] === 'total_pts') return `<td class="${cls(v)}">${fmt(v, s.total_rom, { sign: 1 })}</td>`; return `<td class="${x[0] === 'ann_rom' || x[0] === 'sharpe' ? cls(v) : ''}">${v == null ? '–' : x[2](v)}</td>`; }).join('') + '</tr>'; });
+        document.getElementById('vs').innerHTML = h + '</tbody>';
+      }
+
+      // ---------- playground ----------
+      const ALLK = Object.keys(NAMES);
+      let playColor = {};
+      function assignColors() {
+        const used = new Set(Object.entries(playColor).filter(([k]) => play.includes(k)).map(([, c]) => c));
+        Object.keys(playColor).forEach(k => { if (!play.includes(k)) delete playColor[k]; });
+        play.forEach(k => { if (playColor[k] == null) { if (k === 'base') { playColor[k] = 0; used.add(0); return; } for (let i = 1; i < 8; i++) { if (!used.has(i)) { playColor[k] = i; used.add(i); break; } } } });
+      }
+      function playground() {
+        assignColors();
+        document.getElementById('chips').innerHTML = ALLK.filter(k => V(k)).map(k => `<button class="chip" data-k="${k}" aria-pressed="${play.includes(k)}"><i style="${play.includes(k) ? 'background:' + css(SL[playColor[k]]) : ''}"></i>${NAMES[k]}</button>`).join('');
+        document.querySelectorAll('#chips .chip').forEach(b => b.onclick = () => togglePlay(b.dataset.k));
+        const cols = play.map(k => css(SL[playColor[k]]));
+        lineChart('c-play', play, cols);
+        const days = D[IDX].days;
+        const ds = play.map((k, i) => { const s = series(k); let pk = 0; const dd = s.map(v => { pk = Math.max(pk, v); return v - pk; }); return { label: NAMES[k], data: dd, borderColor: cols[i], backgroundColor: cols[i] + '1a', fill: play.length === 1 ? 'origin' : false, borderWidth: 1.5, pointRadius: 0, tension: 0 }; });
+        mk('c-dd', {
+          type: 'line', data: { labels: days, datasets: ds }, plugins: [crosshair], options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 600 }, interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false }, tooltip: { ...tip(), callbacks: { title: it => dlab(it[0].label), label: c => ' ' + c.dataset.label + ':  ' + fmtSeries(c.parsed.y) } } },
+            scales: { x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { autoSkip: false, maxRotation: 0, callback: yearTicks(days) } }, y: { grid: { color: css('--grid') }, border: { display: false }, ticks: { callback: axisFmt, maxTicksLimit: 4 } } }
+          }
+        });
+      }
+      function togglePlay(k) { if (play.includes(k)) { if (play.length > 1) play = play.filter(x => x !== k); } else { if (play.length >= 5) play.shift(); play.push(k); } playground(); }
+
+      // ---------- trades ----------
+      const REASON = { time: 'Time exit', pt: 'Profit target hit', sl: 'Stop loss hit', leg_sl: 'Both legs stopped out' };
+      function trades() {
+        const sel = document.getElementById('trSel');
+        sel.innerHTML = ALLK.filter(k => V(k)).map(k => `<option value="${k}" ${k === trSel ? 'selected' : ''}>${NAMES[k]}</option>`).join('');
+        sel.onchange = () => { trSel = sel.value; trades(); };
+        const s = V(trSel), T = s.trades, isL = LONGK.has(trSel);
+        const vals = T.map(t => UNIT === 'pct' ? t[9] : UNIT === 'pts' ? t[8] : t[8] * LOT[IDX]);
+        document.getElementById('trNote').textContent = UNIT === 'pct' ? `${T.length} cycles · ${s.win}% winners · avg ${s.avg_rom.toFixed(2)}% of margin per trade · worst ${s.worst_rom.toFixed(1)}%` : `${T.length} cycles · ${s.win}% winners · avg win ${money(s.avg_win)} vs avg loss ${money(s.avg_loss)} · ${unitLabel()}`;
+        mk('c-tr', {
+          type: 'bar', data: { labels: T.map(t => t[0]), datasets: [{ data: vals, backgroundColor: vals.map(v => v >= 0 ? css('--pos') : css('--neg')), borderRadius: 3, borderSkipped: 'start', maxBarThickness: 14, categoryPercentage: .9, barPercentage: .9 }] }, plugins: [zeroLine],
+          options: {
+            responsive: true, maintainAspectRatio: false, animation: { duration: 700 }, plugins: {
+              legend: { display: false }, tooltip: {
+                ...tip(), callbacks: {
+                  title: it => { const t = T[it[0].dataIndex]; return (EVENTS[IDX][t[0]] ? EVENTS[IDX][t[0]] + ' · ' : '') + mlab(t[0]) + ' expiry'; },
+                  label: it => { const t = T[it.dataIndex]; return [' P&L: ' + fmt(t[8], t[9], { sign: 1 }), ' ' + dlab(t[1]) + ' → ' + dlab(t[2]) + ' (' + t[15] + ' days)', ' ' + (isL ? 'Bought ' : 'Sold ') + nf.format(t[3]) + ' straddle · premium ' + Math.abs(t[7]).toFixed(0) + ' pts', ' Spot ' + nf.format(t[4]) + ' → ' + nf.format(t[5]) + ' (' + (t[6] > 0 ? '+' : '') + t[6] + '%)', ' Exit: ' + (REASON[t[10]] || t[10]) + (t[14] ? ' · ' + t[14] + ' re-centre(s)' : '') + (t[16] ? ' · ' + t[16] + ' leg stop(s)' : ''), ' IV rank at entry: ' + (t[11] == null ? 'n/a' : t[11].toFixed(0))]; }
+                }
+              }
+            },
+            scales: { x: { grid: { display: false }, border: { color: css('--axis') }, ticks: { autoSkip: false, maxRotation: 0, callback: function (v, i) { const l = T[i][0]; return (i === 0 || T[i - 1][0].slice(0, 4) !== l.slice(0, 4)) ? l.slice(0, 4) : null; } } }, y: { grid: { color: css('--grid') }, border: { display: false }, ticks: { callback: axisFmt } } }
+          }
+        });
+      }
+      function pain() {
+        const T = [...V('base').trades].sort((a, b) => a[8] - b[8]).slice(0, 5);
+        const A = Object.fromEntries(V(PAIN_A).trades.map(t => [t[0], t])), L = Object.fromEntries(V('long').trades.map(t => [t[0], t])), H = Object.fromEntries(V('g45_0').trades.map(t => [t[0], t]));
+        document.getElementById('pain').innerHTML = T.map((t, i) => `<div class="pcard"><div class="rk">#${i + 1} worst</div><div class="ev">${EVENTS[IDX][t[0]] || ('Spot ' + (t[6] > 0 ? '+' : '') + t[6] + '% in ' + t[15] + ' days')}</div><div class="dt">${dlab(t[1])} → ${dlab(t[2])}</div>
+   <div class="pl neg">${fmt(t[8], t[9])}</div>
+   <div class="ln"><span>Premium</span><b>${t[7].toFixed(0)} pts</b></div>
+   <div class="ln"><span>Spot move</span><b>${t[6] > 0 ? '+' : ''}${t[6]}%</b></div>
+   <div class="ln"><span>Held to expiry</span><b class="${H[t[0]] ? cls(H[t[0]][8]) : ''}">${H[t[0]] ? money(H[t[0]][8], { sign: 1 }) : '–'}</b></div>
+   <div class="ln"><span>${NAMES[PAIN_A]}</span><b class="${A[t[0]] ? cls(A[t[0]][8]) : ''}">${A[t[0]] ? money(A[t[0]][8], { sign: 1 }) : '–'}</b></div>
+   <div class="ln"><span>Straddle buyer</span><b class="${L[t[0]] ? cls(L[t[0]][8]) : ''}">${L[t[0]] ? money(L[t[0]][8], { sign: 1 }) : '–'}</b></div></div>`).join('');
+      }
+      const PAIN_A = 'lsl25';
+
+      // ---------- yearly ----------
+      function yearly() {
+        const ks = ['base', 'g45_0', 'series', 'sl50', 'lsl25', 'lsl25c', 'lsl50c', 'pt25', 'pt50_sl50', 'adj4', 'fly5', 'ivr30', 'long'];
+        const yrs = [...new Set(ks.flatMap(k => Object.keys(V(k).yearly)))].sort();
+        const all = ks.flatMap(k => Object.values(V(k).yearly)), max = Math.max(...all.map(Math.abs));
+        let h = '<thead><tr><th>Variation</th>' + yrs.map(y => `<th style="text-align:center">${y}</th>`).join('') + '<th>Losing years</th></tr></thead><tbody>';
+        ks.forEach(k => {
+          const y = V(k).yearly; const bad = yrs.filter(x => (y[x] ?? 0) < 0).length;
+          h += `<tr class="${k === 'base' ? 'hl' : ''}" style="cursor:default"><td><b>${NAMES[k]}</b></td>` + yrs.map(x => y[x] == null ? '<td class="c">–</td>' : `<td class="c" style="background:${heatColor(y[x], max)}">${y[x] > 0 ? '+' : ''}${y[x].toFixed(0)}%</td>`).join('') + `<td>${bad} / ${yrs.length}</td></tr>`;
+        });
+        document.getElementById('yr').innerHTML = h + '</tbody>';
+      }
+
+      // ---------- leaderboard ----------
+      let lbSort = { k: 'sharpe', dir: -1 };
+      const LBC = [
+        { k: 'name', l: 'Variation' }, { k: 'n', l: 'Trades' }, { k: 'win', l: 'Win %', f: s => s.win.toFixed(0) + '%' },
+        { k: 'total_pts', l: 'Net P&L', f: s => `<span class="${cls(s.total_pts)}">${fmt(s.total_pts, s.total_rom, { sign: 1 })}</span>` },
+        { k: 'avg_pts', l: 'Avg / trade', f: s => fmt(s.avg_pts, s.avg_rom, { sign: 1 }) },
+        { k: 'worst', l: 'Worst trade', f: s => fmt(s.worst, s.worst_rom) },
+        { k: 'ann_rom', l: 'Annual return', f: s => s.ann_rom.toFixed(1) + '%', bar: 1 },
+        { k: 'maxdd_rom', l: 'Max DD (margin)', f: s => s.maxdd_rom.toFixed(0) + '%', bar: 1 },
+        { k: 'sharpe', l: 'Sharpe', f: s => (s.sharpe ?? 0).toFixed(2) }, { k: 'pf', l: 'Profit factor', f: s => s.pf == null ? '∞' : s.pf.toFixed(2) }, { k: 'avg_days', l: 'Avg days', f: s => s.avg_days.toFixed(0) }];
+      function leaderboard() {
+        const rows = ALLK.filter(k => V(k)).map(k => ({ k, s: V(k) }));
+        rows.sort((a, b) => { const ka = lbSort.k; if (ka === 'name') return lbSort.dir * NAMES[a.k].localeCompare(NAMES[b.k]); return lbSort.dir * (((a.s[ka] ?? -1e9)) - ((b.s[ka] ?? -1e9))); });
+        const sh = rows, mxR = Math.max(...sh.map(r => Math.abs(r.s.ann_rom))), mxD = Math.max(...sh.map(r => Math.abs(r.s.maxdd_rom)));
+        let h = '<thead><tr>' + LBC.map(c => `<th><button data-k="${c.k}">${c.l}${lbSort.k === c.k ? (lbSort.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`).join('') + '</tr></thead><tbody>';
+        rows.forEach(({ k, s }) => {
+          h += `<tr data-k="${k}" class="${k === 'base' ? 'hl' : ''}" title="Add to playground">` + LBC.map(c => {
+            if (c.k === 'name') return `<td><b>${NAMES[k]}</b><span class="grp">${GROUP[k]}</span></td>`;
+            if (c.k === 'n') return `<td>${s.n}</td>`;
+            let v = c.f(s); if (c.bar) { const w = Math.min(70, Math.round(Math.abs(s[c.k]) / (c.k === 'ann_rom' ? mxR : mxD) * 70)); v += `<span class="mini" style="width:${w}px;background:${s[c.k] < 0 ? 'var(--neg)' : 'var(--pos)'}"></span>`; }
+            return `<td>${v}</td>`;
+          }).join('') + '</tr>';
+        });
+        const t = document.getElementById('lb'); t.innerHTML = h + '</tbody>';
+        t.querySelectorAll('th button').forEach(b => b.onclick = () => { const k = b.dataset.k; lbSort = { k, dir: lbSort.k === k ? -lbSort.dir : (k === 'name' || k === 'avg_days' ? 1 : -1) }; leaderboard(); });
+        t.querySelectorAll('tbody tr').forEach(r => r.onclick = () => { const k = r.dataset.k; if (!play.includes(k)) { togglePlay(k); } document.getElementById('r7').scrollIntoView({ behavior: 'smooth' }); });
+      }
+
+      // ---------- compare ----------
+      function compare() {
+        const ks = ['base', 'g45_0', 'series', 'sl50', 'lsl25', 'lsl25c', 'lsl50c', 'pt25', 'pt50_sl50', 'adj3', 'fly5', 'ivr30', 'long', 'long_ivr_lt30'];
+        const m = [['win', 'Win %', v => v.toFixed(0) + '%'], ['total_pts', 'Net (pts)', v => (v > 0 ? '+' : '') + nf.format(v)], ['maxdd_rom', 'Max DD', v => v.toFixed(0) + '%'], ['sharpe', 'Sharpe', v => (v ?? 0).toFixed(2)]];
+        let h = '<thead><tr><th></th><th colspan="4" style="text-align:center;color:var(--ink);border-left:1px solid var(--border)">NIFTY</th><th colspan="4" style="text-align:center;color:var(--ink);border-left:1px solid var(--border)">BANKNIFTY</th></tr><tr><th>Variation</th>' + [0, 1].map(() => m.map((x, i) => `<th style="${i === 0 ? 'border-left:1px solid var(--border)' : ''}">${x[1]}</th>`).join('')).join('') + '</tr></thead><tbody>';
+        ks.forEach(k => { h += `<tr class="${k === 'base' ? 'hl' : ''}" style="cursor:default"><td><b>${NAMES[k]}</b></td>` + ['NIFTY', 'BANKNIFTY'].flatMap(u => m.map(x => { const s = D[u].v[k]; const v = s ? s[x[0]] : null; return `<td style="${x[0] === 'win' ? 'border-left:1px solid var(--border)' : ''}" class="${x[0] === 'total_pts' || x[0] === 'sharpe' ? cls(v) : ''}">${v == null ? '–' : x[2](v)}</td>`; })).join('') + '</tr>'; });
+        document.getElementById('cmp').innerHTML = h + '</tbody>';
+      }
+
+      // ---------- verdict ----------
+      function verdict() {
+        const T = window.VERDICT(IDX, D, { V, fmt, money, NAMES });
+        document.getElementById('takes').innerHTML = T.map((t, i) => `<div class="take"><div class="num">${i + 1}</div><div><h4>${t[0]}</h4><p>${t[1]}</p></div></div>`).join('');
+      }
+      function method() {
+        const b = V('base');
+        document.getElementById('method').innerHTML = `
+  <p><b>Data.</b> 1-minute prices for ${IDX} options (all strikes) with spot, IV and Greeks, monthly expiries only, 100-point strikes. Cycles are skipped when the dataset has no data for that monthly expiry or for its expiry day: ${window.MISSING[IDX]}. All variations use the same set of ${b.n} cycles.</p>
+  <p><b>Entry.</b> 10:00 on the trading day whose calendar DTE is nearest 45 (or the grid's target; "series start" = the first trading day after the previous monthly expiry). ATM strike = the 100-point strike with the smallest gap between call and put price (synthetic ATM), within 3% of spot.</p>
+  <p><b>Exit.</b> 15:15 on the first trading day with DTE ≤ 21 (or the variation's exit target; "expiry" = 15:15 on expiry day). Stops, targets, leg stops and re-centring are checked on every 1-minute bar (3-bar median filter to ignore bad ticks). Re-centring is not done on the last day before expiry.</p>
+  <p><b>Stale prices.</b> Deep in-the-money strikes often stop trading after a big move, and their last price can sit far below their real value (on the 26 Mar 2020 expiry, the sold puts didn't trade at all). Every option price is floored at intrinsic value: on expiry day that is exactly the cash-settlement value; before expiry the put floor allows for the cost of carry.</p>
+  <p><b>Costs.</b> Slippage of 0.5 pt + 0.5% of price on every leg, each way. Statutory charges by date: STT on sell premium (0.05% → 0.0625% Apr-23 → 0.1% Oct-24 → 0.15% Apr-26), exchange charges, SEBI fee, 18% GST, stamp duty, ₹20/order brokerage. Average round-trip cost for the 45→21 straddle: ${b.avg_cost.toFixed(1)} pts.</p>
+  <p><b>Margin &amp; returns.</b> Margin ≈ 12% of notional for a naked straddle, the wing width for iron flies. Long straddles are measured on the same ≈12% of notional, so their % returns line up with their ₹ P&L (on the premium alone, a few cheap months that exploded, like March 2020, would dominate the % sum even though the buyer lost money overall). "Annual return" is the simple sum of per-trade return-on-margin divided by years, with no compounding. Real SPAN margins vary; use these numbers for comparison, not as promises.</p>
+  <p><b>Drawdown.</b> Daily mark-to-market equity at the 15:15 bar, including open trades. Intraday extremes can be worse than shown.</p>
+  <p><b>IV rank.</b> ATM implied volatility of the ~45-DTE monthly at 10:00 each day, ranked against its trailing 252-day range (needs 60 days of history).</p>
+  <p><b>₹ figures.</b> Points × the lot qty in the top bar (constant through history). Historical lot sizes changed several times; edit the box to match today's lot.</p>
+  <p><b>Not modelled.</b> Bid-ask spreads beyond the slippage assumption, margin calls and peak-margin penalties, liquidity on circuit-breaker days, taxes on profits, and execution risk. This is a research study, not investment advice.</p>`;
+      }
+
+      function renderAll() {
+        setDefaults(); hero(); decay(); betStats(); renderHeats(); r1(); r2(); cards('mcards', MC); cards('ivcards', IVC); r5(); r6(); playground(); trades(); pain(); yearly(); leaderboard(); compare(); verdict(); method();
+      }
+      function seg(id, cb) { document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => { document.querySelectorAll('#' + id + ' button').forEach(x => x.setAttribute('aria-pressed', x === b)); cb(b.dataset.v); }); }
+      seg('segIdx', v => { IDX = v; document.getElementById('lot').value = LOT[IDX]; renderAll(); });
+      seg('segUnit', v => { UNIT = v; renderAll(); });
+      document.getElementById('lot').oninput = e => { const n = parseInt(e.target.value); if (n > 0) { LOT[IDX] = n; renderAll(); } };
+      document.getElementById('theme').onclick = () => { const r = document.documentElement; r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); renderAll(); };
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .08 });
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+      const Q = new URLSearchParams(location.search);
+      if (Q.get('theme')) document.documentElement.setAttribute('data-theme', Q.get('theme'));
+      if (Q.get('unit')) { UNIT = Q.get('unit'); document.querySelectorAll('#segUnit button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === UNIT)); }
+      if (Q.get('idx') && D[Q.get('idx')]) { IDX = Q.get('idx'); document.getElementById('lot').value = LOT[IDX]; document.querySelectorAll('#segIdx button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === IDX)); }
+      renderAll();
+    })();
+  </script>
+</body>
+
+</html>
