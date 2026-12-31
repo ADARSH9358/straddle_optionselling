@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strangle Lab 45→21</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f3f2ee; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,.10); --mid:#f0efec;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6; --s8:#e34948;
+  --pos:#1baf7a; --neg:#e34948; --pos-text:#006300; --neg-text:#b32d2c; --bar:#c3c2b7;
+  --glow:rgba(42,120,214,.10);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --page:#0d0d0d; --surface:#1a1a19; --surface-2:#222220; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10); --mid:#383835;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+    --pos:#199e70; --neg:#e66767; --pos-text:#0ca30c; --neg-text:#e66767; --bar:#4a4a46;
+    --glow:rgba(57,135,229,.16);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0d0d0d; --surface:#1a1a19; --surface-2:#222220; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,.10); --mid:#383835;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#008300; --s7:#9085e9; --s8:#e66767;
+  --pos:#199e70; --neg:#e66767; --pos-text:#0ca30c; --neg-text:#e66767; --bar:#4a4a46;
+  --glow:rgba(57,135,229,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--s1)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+@media (max-width:640px){.wrap{padding:0 16px}}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.bar .wrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.brand{font-weight:700;letter-spacing:-.01em;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--s1);box-shadow:0 0 0 4px var(--glow)}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.seg button:focus-visible,.chip:focus-visible,th button:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.lot{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.lot input{width:62px;background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
+.iconbtn{all:unset;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink-2)}
+
+/* hero */
+.hero{padding:72px 0 40px;position:relative}
+.hero:before{content:"";position:absolute;inset:0 0 auto 0;height:420px;background:radial-gradient(600px 260px at 20% 0%,var(--glow),transparent 70%);pointer-events:none}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--s1)}
+h1{font-size:clamp(40px,7vw,84px);line-height:1.02;letter-spacing:-.035em;margin:14px 0 18px;font-weight:800}
+h1 .dim{color:var(--muted)}
+.lede{font-size:clamp(17px,2vw,21px);color:var(--ink-2);max-width:760px;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+.tile .lab{font-size:13px;color:var(--ink-2)}
+.tile .val{font-size:clamp(28px,3.4vw,40px);font-weight:700;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
+.tile .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pos{color:var(--pos-text)} .neg{color:var(--neg-text)}
+
+/* sections */
+section{padding:56px 0;border-top:1px solid var(--border)}
+.round{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h2{font-size:clamp(28px,4vw,44px);letter-spacing:-.025em;line-height:1.1;margin:8px 0 12px;font-weight:800}
+.intro{color:var(--ink-2);font-size:17px;max-width:780px;margin:0 0 26px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:22px}
+.card h3{margin:0 0 4px;font-size:17px}
+.card .note{color:var(--muted);font-size:13px;margin:0 0 14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media (max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.chart{position:relative;height:380px}
+.chart.sm{height:170px}
+.chart.md{height:300px}
+.callouts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+@media (max-width:900px){.callouts{grid-template-columns:1fr}}
+.callout{border-left:3px solid var(--s1);padding:4px 0 4px 14px}
+.callout b{display:block;font-size:15px}
+.callout span{color:var(--ink-2);font-size:14px}
+.big-takeaway{font-size:clamp(20px,2.4vw,26px);font-weight:700;letter-spacing:-.015em;margin:22px 0 0;max-width:900px}
+.big-takeaway em{font-style:normal;color:var(--s1)}
+
+/* rules */
+.rules{display:grid;grid-template-columns:1.1fr 1fr;gap:16px}
+@media (max-width:900px){.rules{grid-template-columns:1fr}}
+.rule{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--border)}
+.rule:last-child{border-bottom:0}
+.rule .n{flex:0 0 30px;height:30px;border-radius:9px;background:var(--surface-2);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--s1)}
+.rule b{display:block}
+.rule span{color:var(--ink-2);font-size:14.5px}
+
+/* heatmap */
+.heat{display:grid;gap:4px}
+.heat .h{font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:center;text-align:center}
+.heat .rh{justify-content:flex-end;padding-right:8px;font-weight:600;color:var(--ink-2)}
+.heat .c{border-radius:8px;height:58px;display:grid;place-items:center;font-weight:700;font-size:15px;position:relative;cursor:default;font-variant-numeric:tabular-nums}
+.heat .c.best{outline:2px solid var(--ink);outline-offset:-2px}
+.heat .c small{display:block;font-weight:500;font-size:11px;color:var(--ink-2)}
+.axis-t{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.ctrl label{font-size:13px;color:var(--ink-2)}
+select{background:var(--surface-2);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font:inherit;font-size:13px}
+
+/* management cards */
+.mcard{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px}
+.mcard .tag{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.mcard h4{margin:4px 0 6px;font-size:18px}
+.mcard p{margin:0 0 12px;color:var(--ink-2);font-size:14px}
+.mrow{display:flex;justify-content:space-between;align-items:baseline;padding:6px 0;border-top:1px solid var(--border);font-size:14px}
+.mrow span:first-child{color:var(--ink-2)}
+.mrow b{font-variant-numeric:tabular-nums}
+.mrow .d{font-size:12px;margin-left:6px;font-weight:600}
+.verdict-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-top:10px;background:var(--surface-2);color:var(--ink-2)}
+.verdict-badge.good:before{content:"▲";color:var(--pos-text)}
+.verdict-badge.bad:before{content:"▼";color:var(--neg-text)}
+.verdict-badge.mixed:before{content:"◆";color:var(--s4)}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{all:unset;cursor:pointer;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink-2);display:inline-flex;align-items:center;gap:7px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--bar)}
+.chip[aria-pressed="true"]{color:var(--ink);border-color:var(--axis);background:var(--surface)}
+
+/* pain */
+.pain{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media (max-width:1000px){.pain{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.pain{grid-template-columns:1fr}}
+.pcard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px}
+.pcard .rk{font-size:12px;color:var(--muted);font-weight:700}
+.pcard .ev{font-weight:700;margin:4px 0 2px;font-size:15px}
+.pcard .dt{font-size:12.5px;color:var(--muted)}
+.pcard .pl{font-size:26px;font-weight:800;margin:8px 0 6px;letter-spacing:-.02em}
+.pcard .ln span{white-space:nowrap}
+.pcard .ln{font-size:13px;color:var(--ink-2);display:flex;justify-content:space-between;gap:6px;padding:3px 0;border-top:1px solid var(--border)}
+
+/* table */
+.tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:860px}
+th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--surface)}
+th button{all:unset;cursor:pointer}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--surface-2)}
+tr.hl td{background:var(--glow)}
+td .grp{display:block;font-size:11px;color:var(--muted)}
+.mini{display:inline-block;height:8px;border-radius:4px;vertical-align:middle;margin-left:8px}
+.yr td.c{text-align:center;font-weight:600;border-radius:0}
+.yr{min-width:720px}
+
+/* verdict */
+.takes{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media (max-width:800px){.takes{grid-template-columns:1fr}}
+.take{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;display:flex;gap:16px}
+.take .num{font-size:34px;font-weight:800;color:var(--s1);line-height:1;min-width:40px}
+.take h4{margin:0 0 6px;font-size:18px}
+.take p{margin:0;color:var(--ink-2);font-size:14.5px}
+.method{columns:2;column-gap:32px;color:var(--ink-2);font-size:14px}
+@media (max-width:800px){.method{columns:1}}
+.method p{margin:0 0 12px;break-inside:avoid}
+.method b{color:var(--ink)}
+footer{padding:40px 0 70px;color:var(--muted);font-size:13px;border-top:1px solid var(--border)}
+
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+svg text{font-family:inherit}
+.tiles>*,.grid2>*,.grid3>*,.rules>*,.callouts>*,.takes>*,.pain>*,.card,.mcard{min-width:0}
+.chart canvas{max-width:100%}
+@media (max-width:640px){
+  .tile .val{white-space:normal;font-size:26px}
+  .heat{gap:3px}
+  .heat .c{height:50px;font-size:12.5px}
+  .heat .c small{font-size:10px}
+  .heat .rh{font-size:11px;padding-right:4px}
+  .chart{height:300px}
+  .card{padding:16px}
+  .bar .wrap{gap:8px}
+  .seg button{padding:6px 9px;font-size:12px}
+  .brand{width:100%}
+}
+
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <div class="brand"><i></i>Strangle Lab</div>
+  <div class="seg" id="segIdx" role="group" aria-label="Index">
+    <button data-v="NIFTY" aria-pressed="true">NIFTY</button>
+    <button data-v="BANKNIFTY" aria-pressed="false">BANKNIFTY</button>
+  </div>
+  <div class="seg" id="segUnit" role="group" aria-label="Units">
+    <button data-v="inr" aria-pressed="true">₹ / lot</button>
+    <button data-v="pts" aria-pressed="false">Points</button>
+    <button data-v="pct" aria-pressed="false">% margin</button>
+  </div>
+  <label class="lot">Lot qty <input id="lot" type="number" min="1" step="1" value="65"></label>
+  <button class="iconbtn" id="theme" title="Toggle light / dark" aria-label="Toggle light or dark theme">◐</button>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker" id="kicker">Backtest · NIFTY monthly options</div>
+  <h1>Sell at 45.<br><span class="dim">Exit at 21.</span></h1>
+  <p class="lede" id="lede"></p>
+  <div class="tiles" id="tiles"></div>
+</div></header>
+
+<main class="wrap">
+
+<section class="reveal">
+  <div class="round">The setup</div>
+  <h2>What exactly are we testing?</h2>
+  <p class="intro">The classic "mechanical" short strangle made famous by tastytrade, applied to Indian monthly index options. No discretion, no predictions: the same rules every month.</p>
+  <div class="rules">
+    <div class="card">
+      <div class="rule"><div class="n">1</div><div><b>Pick the monthly expiry ~45 days away</b><span>Enter on the trading day closest to 45 calendar days to expiry, at 10:00 AM.</span></div></div>
+      <div class="rule"><div class="n">2</div><div><b>Sell the 16-delta put and 16-delta call</b><span>Roughly a 1-standard-deviation strangle, ~68% chance of expiring inside the strikes.</span></div></div>
+      <div class="rule"><div class="n">3</div><div><b>Close everything at 21 DTE</b><span>15:15 on the first trading day with 21 or fewer days left. Win or lose, we're out.</span></div></div>
+      <div class="rule"><div class="n">4</div><div><b>Real costs, real data</b><span>1-minute option prices, slippage on every leg, STT, exchange charges, GST, stamp duty and brokerage.</span></div></div>
+    </div>
+    <div class="card">
+      <h3>Why 45 → 21? Theta vs gamma</h3>
+      <p class="note">Option time-value decays roughly with √(days left). The last 3 weeks pay the most theta, but that's also where gamma (sensitivity to sudden moves) explodes.</p>
+      <div id="decay"></div>
+    </div>
+  </div>
+</section>
+
+<section class="reveal" id="r1">
+  <div class="round">Round 1 · Exit timing</div>
+  <h2>Does the 21-DTE exit actually matter?</h2>
+  <p class="intro">Same entry, same strikes. The only difference is how long we hold. Watch what happens in the crashes.</p>
+  <div class="card">
+    <h3>Cumulative P&amp;L by exit day <span class="note" style="font-weight:400" id="r1unit"></span></h3>
+    <p class="note">Daily mark-to-market at 15:15, so open-trade pain is included, not just closed trades.</p>
+    <div class="chart" id="c-r1-wrap"><canvas id="c-r1"></canvas></div>
+    <div class="callouts" id="r1callouts"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="ctrl"><h3 style="margin:0 auto 0 0">Entry DTE × Exit DTE grid</h3>
+      <label for="m-dte">Metric</label><select id="m-dte"></select></div>
+    <p class="note">16Δ strangle, no profit target or stop. Each cell is a full 7-year backtest.</p>
+    <div id="heat-dte"></div>
+    <div class="axis-t">Exit DTE →</div>
+  </div>
+  <p class="big-takeaway" id="r1take"></p>
+</section>
+
+<section class="reveal" id="r2">
+  <div class="round">Round 2 · Strike selection</div>
+  <h2>16 delta, or something else?</h2>
+  <p class="intro">Closer strikes collect more premium but get tested more often. Here's the trade-off from a wide 10Δ strangle all the way to an ATM straddle (all held 45→21).</p>
+  <div class="grid2">
+    <div class="card"><h3>Annual return on margin</h3><p class="note">Simple average per year, % of approximate margin blocked.</p><div class="chart md"><canvas id="c-d-ret"></canvas></div></div>
+    <div class="card"><h3>Worst drawdown</h3><p class="note">Peak-to-trough on daily mark-to-market, % of margin.</p><div class="chart md"><canvas id="c-d-dd"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="ctrl"><h3 style="margin:0 auto 0 0">Delta × Profit-target grid</h3>
+      <label for="m-dpt">Metric</label><select id="m-dpt"></select></div>
+    <p class="note">Profit target = close early once you've captured that % of the credit; otherwise exit at 21 DTE.</p>
+    <div id="heat-dpt"></div>
+    <div class="axis-t">Profit target →</div>
+  </div>
+  <p class="big-takeaway" id="r2take"></p>
+</section>
+
+<section class="reveal" id="r3">
+  <div class="round">Round 3 · Trade management</div>
+  <h2>Targets, stops, wings, rolls &amp; IV filters</h2>
+  <p class="intro">Every popular "improvement" tested against the Classic 16Δ 45→21. Arrows show the change versus Classic.</p>
+  <div class="grid3" id="mcards"></div>
+</section>
+
+<section class="reveal" id="r4">
+  <div class="round">Playground</div>
+  <h2>Compare any variations</h2>
+  <p class="intro">Tap to add or remove (up to 5). Click any row in the leaderboard below to add it here too.</p>
+  <div class="card">
+    <div class="chips" id="chips"></div>
+    <div class="chart"><canvas id="c-play"></canvas></div>
+    <h3 style="margin-top:18px">Drawdown from peak</h3>
+    <div class="chart sm"><canvas id="c-dd"></canvas></div>
+  </div>
+</section>
+
+<section class="reveal" id="r5">
+  <div class="round">Every single trade</div>
+  <h2>Cycle by cycle</h2>
+  <div class="card">
+    <div class="ctrl"><h3 style="margin:0 auto 0 0" id="trTitle">P&amp;L per monthly cycle</h3>
+      <label for="trSel">Variation</label><select id="trSel"></select></div>
+    <p class="note" id="trNote"></p>
+    <div class="chart"><canvas id="c-tr"></canvas></div>
+  </div>
+  <h3 style="margin:30px 0 12px;font-size:22px">Hall of pain: the 5 worst Classic trades</h3>
+  <div class="pain" id="pain"></div>
+</section>
+
+<section class="reveal" id="r6">
+  <div class="round">Consistency</div>
+  <h2>Year by year</h2>
+  <p class="intro">Return on margin by calendar year of exit. A strategy you can't stick with in its bad year is a strategy you don't have.</p>
+  <div class="tablewrap"><table class="yr" id="yr"></table></div>
+</section>
+
+<section class="reveal" id="r7">
+  <div class="round">Leaderboard</div>
+  <h2>All variations, ranked</h2>
+  <p class="intro">Click a column to sort. Click a row to add it to the Playground.</p>
+  <div class="tablewrap"><table id="lb"></table></div>
+</section>
+
+<section class="reveal" id="r8">
+  <div class="round">Second opinion</div>
+  <h2>NIFTY vs BANKNIFTY</h2>
+  <p class="intro">If an edge is real it should show up on a different index too. Same rules, same costs, run independently.</p>
+  <div class="tablewrap"><table id="cmp" style="min-width:760px"></table></div>
+</section>
+
+<section class="reveal" id="r9">
+  <div class="round">Verdict</div>
+  <h2>What the data says</h2>
+  <div class="takes" id="takes"></div>
+</section>
+
+<section class="reveal">
+  <div class="round">Methodology &amp; caveats</div>
+  <h2>How this was tested</h2>
+  <div class="method" id="method"></div>
+</section>
+</main>
+<footer><div class="wrap">Backtest for education only, not investment advice. Past performance does not guarantee future results. Options selling carries unlimited risk.</div></footer>
+
+<script>/*DATA*/</script>
+<script>
+(function(){
+const D = window.BT;
+const NAMES = {
+  base:'Classic 16Δ · 45→21', hold_exp:'Hold to expiry', e45_x14:'Exit at 14 DTE', e45_x7:'Exit at 7 DTE',
+  d10_pt0:'Wide 10Δ', d20_pt0:'20Δ strangle', d25_pt0:'25Δ strangle', d30_pt0:'Tight 30Δ', d50_pt0:'ATM straddle',
+  d16_pt25:'16Δ + 25% target', d16_pt50:'16Δ + 50% target', d20_pt25:'20Δ + 25% target',
+  sl100:'Stop at 1× credit', sl200:'Stop at 2× credit', pt50_sl200:'50% target + 2× stop',
+  ic16_5:'Iron condor 16/5Δ', ic20_5:'Iron condor 20/5Δ', roll:'Roll untested side',
+  ivr30:'Only if IV rank ≥ 30', ivr_lt30:'Only if IV rank < 30', combo:'IVR≥30 + 50% PT + 2× SL'
+};
+const GROUP = {base:'Baseline',hold_exp:'Exit timing',e45_x14:'Exit timing',e45_x7:'Exit timing',d10_pt0:'Delta',d20_pt0:'Delta',d25_pt0:'Delta',d30_pt0:'Delta',d50_pt0:'Delta',
+  d16_pt25:'Profit target',d16_pt50:'Profit target',d20_pt25:'Profit target',sl100:'Stop loss',sl200:'Stop loss',pt50_sl200:'Stop loss',ic16_5:'Defined risk',ic20_5:'Defined risk',
+  roll:'Adjustment',ivr30:'IV filter',ivr_lt30:'IV filter',combo:'Combo'};
+const EVENTS = {
+  NIFTY:{'2020-03-26':'COVID crash begins','2020-04-30':'Sold into COVID panic','2023-12-28':'State-election rally','2026-03-30':'March 2026 sell-off',
+    '2025-04-30':'US tariff shock','2024-06-27':'Election-result week','2022-08-25':'Jul–Aug 2022 rally','2022-05-26':'May 2022 sell-off','2023-07-27':'Jun–Jul 2023 rally','2021-09-30':'Sep 2021 rally'},
+  BANKNIFTY:{'2020-03-26':'COVID crash begins','2020-04-30':'Sold into COVID panic','2023-12-28':'State-election rally','2026-03-30':'March 2026 sell-off',
+    '2025-04-30':'US tariff shock','2024-06-27':'Election-result week','2022-08-25':'Jul–Aug 2022 rally','2022-05-26':'May 2022 sell-off','2023-07-27':'Jun–Jul 2023 rally'}
+};
+const LOTDEF = {NIFTY:65, BANKNIFTY:30};
+let IDX='NIFTY', UNIT='inr', LOT={...LOTDEF};
+let play=['base','hold_exp','d20_pt25','ic16_5'];
+let trSel='base';
+const charts={};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const SL=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const V=k=>D[IDX].v[k];
+const G=k=>D[IDX].grid[k]||D[IDX].v[k];
+const nfIN=new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
+const nf=new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
+function inr(x,compact){const a=Math.abs(x),s=x<0?'−':'';
+  if(compact||a>=1e5){ if(a>=1e7) return s+'₹'+(a/1e7).toFixed(2)+' Cr'; if(a>=1e5) return s+'₹'+(a/1e5).toFixed(a>=1e6?1:2)+' L'; if(a>=1e3&&compact) return s+'₹'+(a/1e3).toFixed(0)+'K'; }
+  return s+'₹'+nfIN.format(a);}
+function sgn(x){return x>0?'+':''}
+function fmt(pts,rom,opt={}){ // value in current unit
+  const sign=opt.sign?(x=>x>0?'+':''):(()=> '');
+  if(UNIT==='pct') return (rom==null?'–':(sign(rom)+(rom<0?'−':'')+Math.abs(rom).toFixed(1)+'%'));
+  if(UNIT==='pts') return sign(pts)+(pts<0?'−':'')+nf.format(Math.abs(pts))+' pts';
+  const r=pts*LOT[IDX]; return sign(r)+inr(r,opt.compact);
+}
+function axisFmt(v){ if(UNIT==='pct') return v+'%'; if(UNIT==='pts') return nf.format(v); return inr(v,true); }
+function unitLabel(){return UNIT==='pct'?'% of margin':UNIT==='pts'?'index points per 1 qty':'₹ for 1 lot of '+LOT[IDX]+' qty'}
+function series(k){const s=V(k); if(UNIT==='pct') return s.eq; if(UNIT==='pts') return s.eqp; return s.eqp.map(x=>x*LOT[IDX]);}
+function cls(x){return x>0?'pos':x<0?'neg':''}
+function mk(id,cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart(document.getElementById(id),cfg); return charts[id]; }
+
+// ---------- chart defaults ----------
+function setDefaults(){
+  Chart.defaults.font.family='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  Chart.defaults.font.size=12;
+  Chart.defaults.color=css('--muted');
+  Chart.defaults.borderColor=css('--grid');
+}
+function tip(){return {backgroundColor:css('--surface-2'),titleColor:css('--ink'),bodyColor:css('--ink-2'),borderColor:css('--border'),borderWidth:1,padding:12,cornerRadius:10,boxPadding:5,usePointStyle:true,titleFont:{weight:'700'}};}
+const crosshair={id:'crosshair',afterDatasetsDraw(c){const a=c.tooltip&&c.tooltip.getActiveElements(); if(!a||!a.length)return; const x=a[0].element.x,{top,bottom}=c.chartArea,ctx=c.ctx; ctx.save(); ctx.strokeStyle=css('--axis'); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,top); ctx.lineTo(x,bottom); ctx.stroke(); ctx.restore();}};
+const zeroLine={id:'zeroLine',beforeDatasetsDraw(c){const y=c.scales.y; if(!y||y.min>0||y.max<0) return; const py=y.getPixelForValue(0),{left,right}=c.chartArea,ctx=c.ctx; ctx.save(); ctx.strokeStyle=css('--axis'); ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(left,py); ctx.lineTo(right,py); ctx.stroke(); ctx.restore();}};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dlab=s=>{const [y,m,d]=s.split('-');return +d+' '+MON[+m-1]+' '+y};
+const mlab=s=>{const [y,m]=s.split('-');return MON[+m-1]+' '+y.slice(2)};
+
+function lineChart(id,keys,colors,opts={}){
+  const days=D[IDX].days;
+  const ds=keys.map((k,i)=>({label:NAMES[k],data:series(k),borderColor:colors[i],backgroundColor:colors[i],borderWidth:k==='base'?2.5:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderWidth:2,pointHoverBorderColor:css('--surface'),tension:0}));
+  return mk(id,{type:'line',data:{labels:days,datasets:ds},plugins:[crosshair,zeroLine],options:{
+    responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'top',align:'start',labels:{usePointStyle:true,pointStyle:'line',color:css('--ink-2'),padding:16,font:{size:13}}},
+      tooltip:{...tip(),itemSort:(a,b)=>b.parsed.y-a.parsed.y,callbacks:{title:it=>dlab(it[0].label),label:c=>' '+c.dataset.label+':  '+fmtSeries(c.parsed.y)}}},
+    scales:{x:{grid:{display:false},border:{color:css('--axis')},ticks:{autoSkip:false,maxRotation:0,callback:function(v,i){const l=days[i];return (l.slice(5,7)==='01'&&days[i-1]&&days[i-1].slice(5,7)!=='01')?l.slice(0,4):null;}}},
+      y:{grid:{color:css('--grid')},border:{display:false},ticks:{callback:axisFmt,maxTicksLimit:7}}}}});
+}
+function fmtSeries(y){ if(UNIT==='pct') return (y>0?'+':'')+y.toFixed(1)+'%'; if(UNIT==='pts') return (y>0?'+':'')+nf.format(y)+' pts'; return (y>0?'+':'')+inr(y); }
+
+// ---------- hero ----------
+function countUp(el,to,render,dur=1100){const t0=performance.now(); const step=t=>{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3); el.textContent=render(to*e); if(p<1) requestAnimationFrame(step);}; requestAnimationFrame(step);}
+function hero(){
+  const b=V('base'), days=D[IDX].days;
+  document.getElementById('kicker').textContent='Backtest · '+IDX+' monthly options · '+mlab(b.trades[0][1])+' – '+mlab(b.trades[b.trades.length-1][2]);
+  document.getElementById('lede').innerHTML=`The 16-delta short strangle, entered at 45 DTE and closed at 21 DTE, tested on <b>${b.n} monthly cycles</b> of real 1-minute ${IDX} option data. Then we test <b>50+ popular variations</b> to see which ones actually help.`;
+  const tiles=[
+    {lab:'Net P&L, Classic 45→21',to:UNIT==='pct'?b.total_rom:UNIT==='pts'?b.total_pts:b.total_pts*LOT[IDX],r:x=>UNIT==='pct'?'+'+x.toFixed(0)+'%':UNIT==='pts'?'+'+nf.format(x):inr(x),sub:unitLabel()+' · after costs',c:'pos'},
+    {lab:'Win rate',to:b.win,r:x=>x.toFixed(0)+'%',sub:`${Math.round(b.win*b.n/100)} of ${b.n} cycles profitable`},
+    {lab:'Annual return on margin',to:b.ann_rom,r:x=>'+'+x.toFixed(1)+'%',sub:'simple, ~1 lot of margin',c:'pos'},
+    {lab:'Worst drawdown',to:UNIT==='pct'?b.maxdd_rom:UNIT==='pts'?b.maxdd_pts:b.maxdd_pts*LOT[IDX],r:x=>UNIT==='pct'?'−'+Math.abs(x).toFixed(0)+'%':UNIT==='pts'?'−'+nf.format(Math.abs(x)):inr(x),sub:'peak-to-trough, mark-to-market',c:'neg'}
+  ];
+  document.getElementById('tiles').innerHTML=tiles.map((t,i)=>`<div class="tile"><div class="lab">${t.lab}</div><div class="val ${t.c||''}" id="tv${i}">0</div><div class="sub">${t.sub}</div></div>`).join('');
+  tiles.forEach((t,i)=>countUp(document.getElementById('tv'+i),t.to,t.r));
+}
+
+// ---------- decay svg ----------
+function decay(){
+  const W=520,H=230,pl=44,pr=14,pt=18,pb=34,x=d=>pl+(60-d)/60*(W-pl-pr),y=v=>pt+(1-v)*(H-pt-pb);
+  let p='';for(let d=60;d>=0;d-=0.5){p+=(d===60?'M':'L')+x(d).toFixed(1)+' '+y(Math.sqrt(d/60)).toFixed(1)+' ';}
+  let g='';for(let d=60;d>=0;d-=0.5){const v=1/Math.sqrt(Math.max(d,0.6)); g+=(d===60?'M':'L')+x(d).toFixed(1)+' '+y(Math.min(1,v/ (1/Math.sqrt(0.6)))).toFixed(1)+' ';}
+  const v45=Math.sqrt(45/60),v21=Math.sqrt(21/60);
+  const capt=Math.round((1-Math.sqrt(21/45))*100);
+  document.getElementById('decay').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Option value decays with the square root of time; gamma rises sharply in the last 21 days">
+  <rect x="${x(21)}" y="${pt}" width="${x(0)-x(21)}" height="${H-pt-pb}" fill="var(--neg)" opacity=".10"/>
+  <rect x="${x(45)}" y="${pt}" width="${x(21)-x(45)}" height="${H-pt-pb}" fill="var(--s1)" opacity=".10"/>
+  <line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" stroke="var(--axis)"/>
+  ${[60,45,30,21,7,0].map(d=>`<text x="${x(d)}" y="${H-pb+18}" font-size="11" fill="var(--muted)" text-anchor="middle">${d}</text>`).join('')}
+  <text x="${(pl+W-pr)/2}" y="${H-2}" font-size="11" fill="var(--muted)" text-anchor="middle">Days to expiry</text>
+  <path d="${g}" fill="none" stroke="var(--neg)" stroke-width="2" stroke-dasharray="0" opacity=".85"/>
+  <path d="${p}" fill="none" stroke="var(--s1)" stroke-width="2.5"/>
+  <circle cx="${x(45)}" cy="${y(v45)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+  <circle cx="${x(21)}" cy="${y(v21)}" r="5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>
+  <text x="${x(45)+8}" y="${y(v45)-8}" font-size="12" fill="var(--ink)" font-weight="700">SELL</text>
+  <text x="${x(21)+8}" y="${y(v21)-8}" font-size="12" fill="var(--ink)" font-weight="700">EXIT</text>
+  <text x="${(x(45)+x(21))/2}" y="${pt+16}" font-size="11.5" fill="var(--ink-2)" text-anchor="middle">~${capt}% of time value</text>
+  <text x="${(x(21)+x(0))/2}" y="${pt+16}" font-size="11.5" fill="var(--ink-2)" text-anchor="middle">gamma zone</text>
+  <g font-size="11.5" fill="var(--ink-2)"><line x1="${pl}" x2="${pl+18}" y1="${H-pb-56}" y2="${H-pb-56}" stroke="var(--s1)" stroke-width="2.5"/><text x="${pl+24}" y="${H-pb-52}">Option time value</text>
+  <line x1="${pl}" x2="${pl+18}" y1="${H-pb-38}" y2="${H-pb-38}" stroke="var(--neg)" stroke-width="2"/><text x="${pl+24}" y="${H-pb-34}">Gamma (move risk)</text></g>
+  </svg>`;
+}
+
+// ---------- round 1 ----------
+function r1(){
+  const keys=['base','e45_x14','e45_x7','hold_exp'];
+  lineChart('c-r1',keys,[css('--s1'),css('--s3'),css('--s4'),css('--s2')]);
+  document.getElementById('r1unit').textContent='· '+unitLabel();
+  // callouts: biggest differences between base and hold_exp per cycle
+  const b=V('base').trades, h=Object.fromEntries(V('hold_exp').trades.map(t=>[t[0],t]));
+  const diffs=b.filter(t=>h[t[0]]).map(t=>({e:t[0],b:t,h:h[t[0]],d:t[9]-h[t[0]][9]})).sort((a,b)=>b.d-a.d).slice(0,3);
+  document.getElementById('r1callouts').innerHTML=diffs.map(x=>`<div class="callout"><b>${(EVENTS[IDX]||{})[x.e]||('Expiry '+dlab(x.e))}</b><span>21-DTE exit: <b class="${cls(x.b[9])}" style="display:inline">${fmt(x.b[9],x.b[10],{sign:1})}</b> · Held to expiry: <b class="${cls(x.h[9])}" style="display:inline">${fmt(x.h[9],x.h[10],{sign:1})}</b></span></div>`).join('');
+  const base=V('base'),he=V('hold_exp');
+  document.getElementById('r1take').innerHTML=`Holding the exact same trades to expiry turns <em>${fmt(base.total_pts,base.total_rom,{sign:1})}</em> into <em>${fmt(he.total_pts,he.total_rom,{sign:1})}</em>. The 21-DTE exit is not a detail, it's the strategy.`;
+}
+
+// ---------- heatmaps ----------
+const METRICS={ann_rom:{l:'Annual return % (on margin)',f:v=>(v>0?'+':'')+v.toFixed(1)+'%'},sharpe:{l:'Sharpe ratio (monthly)',f:v=>v.toFixed(2)},win:{l:'Win rate %',f:v=>v.toFixed(0)+'%',center:50},maxdd_rom:{l:'Worst drawdown % (on margin)',f:v=>v.toFixed(0)+'%'},calmar:{l:'Return ÷ drawdown (Calmar)',f:v=>v.toFixed(2)}};
+function heatColor(v,max,center=0){
+  const t=Math.max(-1,Math.min(1,(v-center)/max)); const col=t>=0?css('--pos'):css('--neg'); const a=Math.round(Math.abs(t)*0.85*255).toString(16).padStart(2,'0');
+  return `linear-gradient(${col}${a},${col}${a}), var(--mid)`;
+}
+function heat(el,rows,cols,keyfn,metric,rowLab,colLab){
+  const vals=[];rows.forEach(r=>cols.forEach(c=>{const s=G(keyfn(r,c)); if(s&&s[metric]!=null) vals.push(s[metric]);}));
+  const M=METRICS[metric],center=M.center||0,max=Math.max(...vals.map(v=>Math.abs(v-center)))||1;
+  const best=metric==='maxdd_rom'?Math.max(...vals):Math.max(...vals);
+  let h=`<div class="heat" style="grid-template-columns:${innerWidth<640?72:110}px repeat(${cols.length},1fr)"><div></div>`+cols.map(c=>`<div class="h">${colLab(c)}</div>`).join('');
+  rows.forEach(r=>{h+=`<div class="h rh">${rowLab(r)}</div>`;cols.forEach(c=>{const k=keyfn(r,c),s=G(k);
+    if(!s||s[metric]==null){h+=`<div class="c" style="background:var(--surface-2);color:var(--muted)">–</div>`;return;}
+    const v=s[metric];
+    h+=`<div class="c ${v===best?'best':''}" style="background:${heatColor(v,max,center)}" title="${rowLab(r)} / ${colLab(c)}: ${M.l} ${M.f(v)} · ${s.n} trades · win ${s.win}% · net ${fmt(s.total_pts,s.total_rom,{sign:1})}">${M.f(v)}<small>${s.win.toFixed(0)}% win</small></div>`;});});
+  document.getElementById(el).innerHTML=h+'</div>';
+}
+function fillSel(id,def){const s=document.getElementById(id); if(s.options.length) return; s.innerHTML=Object.entries(METRICS).map(([k,m])=>`<option value="${k}" ${k===def?'selected':''}>${m.l}</option>`).join(''); s.onchange=()=>renderHeats();}
+function renderHeats(){
+  fillSel('m-dte','ann_rom'); fillSel('m-dpt','sharpe');
+  heat('heat-dte',[30,38,45,52,60],[21,14,7,0],(e,x)=>`e${e}_x${x}`,document.getElementById('m-dte').value,e=>`Enter ${e} DTE`,x=>x===0?'Expiry':`${x} DTE`);
+  heat('heat-dpt',[10,16,20,25,30,50],[0,25,50,75],(d,p)=>`d${d}_pt${p}`,document.getElementById('m-dpt').value,d=>d===50?'ATM (50Δ)':d+'Δ',p=>p===0?'None (21 DTE)':p+'% of credit');
+}
+
+// ---------- round 2 ----------
+function barChart(id,labels,data,colors,yf,tipf){
+  return mk(id,{type:'bar',data:{labels,datasets:[{data,backgroundColor:colors,borderRadius:4,borderSkipped:'start',maxBarThickness:44,categoryPercentage:.7}]},plugins:[zeroLine],
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:800},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{label:tipf}}},
+      scales:{x:{grid:{display:false},border:{color:css('--axis')},ticks:{color:css('--ink-2'),font:{size:12.5}}},y:{grid:{color:css('--grid')},border:{display:false},ticks:{callback:yf}}}}});
+}
+const valLabels={id:'valLabels',afterDatasetsDraw(c,_,o){const ctx=c.ctx;ctx.save();ctx.fillStyle=css('--ink');ctx.font='600 12px system-ui';ctx.textAlign='center';
+  c.getDatasetMeta(0).data.forEach((b,i)=>{const v=c.data.datasets[0].data[i];ctx.textBaseline=v>=0?'bottom':'top';ctx.fillText(o.f(v),b.x,v>=0?b.y-4:b.y+4);});ctx.restore();}};
+function r2(){
+  const ks=['d10_pt0','base','d20_pt0','d25_pt0','d30_pt0','d50_pt0'],labs=['10Δ','16Δ','20Δ','25Δ','30Δ','ATM'];
+  const col=ks.map(k=>k==='base'?css('--s1'):css('--bar'));
+  const c1=barChart('c-d-ret',labs,ks.map(k=>V(k).ann_rom),col,v=>v+'%',c=>` ${c.parsed.y.toFixed(1)}% per year · Sharpe ${V(ks[c.dataIndex]).sharpe}`);
+  c1.config.plugins.push(valLabels); c1.options.plugins.valLabels={f:v=>v.toFixed(1)+'%'}; c1.options.layout={padding:{top:20}}; c1.update();
+  const c2=barChart('c-d-dd',labs,ks.map(k=>V(k).maxdd_rom),ks.map(k=>k==='base'?css('--s1'):css('--neg')),v=>v+'%',c=>` ${c.parsed.y.toFixed(1)}% of margin`);
+  c2.config.plugins.push(valLabels); c2.options.plugins.valLabels={f:v=>v.toFixed(0)+'%'}; c2.options.layout={padding:{bottom:20}}; c2.update();
+  // best sharpe in delta×pt grid
+  let best=null;[10,16,20,25,30,50].forEach(d=>[0,25,50,75].forEach(p=>{const s=G(`d${d}_pt${p}`); if(s&&(!best||s.sharpe>best.s.sharpe)) best={d,p,s};}));
+  const b=V('base');
+  document.getElementById('r2take').innerHTML=`Best risk-adjusted cell: <em>${best.d}Δ with a ${best.p}% profit target</em>, Sharpe ${best.s.sharpe} vs ${b.sharpe} for the Classic, with ${best.s.win}% winners and a ${best.s.maxdd_rom.toFixed(0)}% worst drawdown (Classic: ${b.maxdd_rom.toFixed(0)}%).`;
+}
+
+// ---------- round 3 cards ----------
+const MC=[
+  {k:'d16_pt50',tag:'Profit target',d:'Close once 50% of the credit is captured. The famous tastytrade rule.'},
+  {k:'d16_pt25',tag:'Profit target',d:'Take profits faster at 25% of credit. Shorter trades, more wins.'},
+  {k:'sl100',tag:'Stop loss',d:'Exit if the loss equals the credit received (premium doubles).'},
+  {k:'sl200',tag:'Stop loss',d:'Wider stop: exit if the loss reaches 2× the credit received.'},
+  {k:'ic16_5',tag:'Defined risk',d:'Buy 5Δ wings to turn the strangle into an iron condor. Lower margin, capped loss.'},
+  {k:'roll',tag:'Adjustment',d:'When a short strike hits 30Δ, roll the untested side to 16Δ (max 2 rolls).'},
+  {k:'ivr30',tag:'IV filter',d:'Only trade when IV rank (1-yr) is 30 or higher at entry. Sell when premium is rich.'},
+  {k:'ivr_lt30',tag:'IV filter',d:'The flip side: only the months when IV rank was below 30.'},
+  {k:'combo',tag:'Combo',d:'IV rank ≥ 30 filter + 50% profit target + 2× credit stop loss.'}
+];
+function delta(v,b,better,f){const d=v-b; if(Math.abs(d)<1e-9) return ''; const good=better==='hi'?d>0:d<0; return `<span class="d ${good?'pos':'neg'}">${d>0?'▲':'▼'} ${f(Math.abs(d))}</span>`;}
+function r3(){
+  const b=V('base');
+  document.getElementById('mcards').innerHTML=MC.map(m=>{const s=V(m.k); if(!s) return '';
+    const score=(s.sharpe-b.sharpe); const vb=score>0.1?'good':score<-0.1?'bad':'mixed'; const vt=vb==='good'?'Improves risk-adjusted return':vb==='bad'?'Hurts risk-adjusted return':'Roughly neutral';
+    return `<div class="mcard"><div class="tag">${m.tag}</div><h4>${NAMES[m.k]}</h4><p>${m.d}</p>
+    <div class="mrow"><span>Trades · win rate</span><b>${s.n} · ${s.win.toFixed(0)}%${delta(s.win,b.win,'hi',x=>x.toFixed(0)+'pp')}</b></div>
+    <div class="mrow"><span>Annual return</span><b>${s.ann_rom.toFixed(1)}%${delta(s.ann_rom,b.ann_rom,'hi',x=>x.toFixed(1))}</b></div>
+    <div class="mrow"><span>Worst drawdown</span><b>${s.maxdd_rom.toFixed(0)}%${delta(-s.maxdd_rom,-b.maxdd_rom,'lo',x=>x.toFixed(0))}</b></div>
+    <div class="mrow"><span>Worst single trade</span><b>${fmt(s.worst,s.worst_rom)}</b></div>
+    <div class="mrow"><span>Sharpe</span><b>${(s.sharpe??0).toFixed(2)}${delta(s.sharpe,b.sharpe,'hi',x=>x.toFixed(2))}</b></div>
+    <span class="verdict-badge ${vb}">${vt}</span></div>`;}).join('');
+}
+
+// ---------- playground ----------
+const ALLK=Object.keys(NAMES);
+let playColor={};
+function assignColors(){const used=new Set(Object.entries(playColor).filter(([k])=>play.includes(k)).map(([,c])=>c));
+  Object.keys(playColor).forEach(k=>{if(!play.includes(k)) delete playColor[k];});
+  play.forEach(k=>{if(playColor[k]==null){ if(k==='base'){playColor[k]=0;used.add(0);return;} for(let i=1;i<8;i++){if(!used.has(i)){playColor[k]=i;used.add(i);break;}}}});}
+function playground(){
+  assignColors();
+  document.getElementById('chips').innerHTML=ALLK.filter(k=>V(k)).map(k=>`<button class="chip" data-k="${k}" aria-pressed="${play.includes(k)}"><i style="${play.includes(k)?'background:'+css(SL[playColor[k]]):''}"></i>${NAMES[k]}</button>`).join('');
+  document.querySelectorAll('#chips .chip').forEach(b=>b.onclick=()=>togglePlay(b.dataset.k));
+  const cols=play.map(k=>css(SL[playColor[k]]));
+  lineChart('c-play',play,cols);
+  // drawdown
+  const days=D[IDX].days;
+  const ds=play.map((k,i)=>{const s=series(k);let pk=-1e18;const dd=s.map(v=>{pk=Math.max(pk,v);return v-pk;});return {label:NAMES[k],data:dd,borderColor:cols[i],backgroundColor:cols[i]+'1a',fill:play.length===1?'origin':false,borderWidth:1.5,pointRadius:0,tension:0};});
+  mk('c-dd',{type:'line',data:{labels:days,datasets:ds},plugins:[crosshair],options:{responsive:true,maintainAspectRatio:false,animation:{duration:600},interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{title:it=>dlab(it[0].label),label:c=>' '+c.dataset.label+':  '+fmtSeries(c.parsed.y)}}},
+    scales:{x:{grid:{display:false},border:{color:css('--axis')},ticks:{autoSkip:false,maxRotation:0,callback:function(v,i){const l=days[i];return (l.slice(5,7)==='01'&&days[i-1]&&days[i-1].slice(5,7)!=='01')?l.slice(0,4):null;}}},y:{grid:{color:css('--grid')},border:{display:false},ticks:{callback:axisFmt,maxTicksLimit:4}}}}});
+}
+function togglePlay(k){ if(play.includes(k)){ if(play.length>1) play=play.filter(x=>x!==k);} else { if(play.length>=5) play.shift(); play.push(k);} playground(); }
+
+// ---------- trades ----------
+const REASON={time:'21-DTE time exit',pt:'Profit target hit',sl:'Stop loss hit'};
+function trades(){
+  const sel=document.getElementById('trSel');
+  sel.innerHTML=ALLK.filter(k=>V(k)).map(k=>`<option value="${k}" ${k===trSel?'selected':''}>${NAMES[k]}</option>`).join('');
+  sel.onchange=()=>{trSel=sel.value;trades();};
+  const s=V(trSel),T=s.trades;
+  const vals=T.map(t=>UNIT==='pct'?t[10]:UNIT==='pts'?t[9]:t[9]*LOT[IDX]);
+  document.getElementById('trNote').textContent=`${T.length} cycles · ${s.win}% winners · avg win ${fmt(s.avg_win,null)} vs avg loss ${fmt(s.avg_loss,null)}${UNIT==='pct'?' (pts)':''} · ${unitLabel()}`;
+  if(UNIT==='pct') document.getElementById('trNote').textContent=`${T.length} cycles · ${s.win}% winners · avg ${s.avg_rom.toFixed(2)}% of margin per trade · worst ${s.worst_rom.toFixed(1)}%`;
+  mk('c-tr',{type:'bar',data:{labels:T.map(t=>t[0]),datasets:[{data:vals,backgroundColor:vals.map(v=>v>=0?css('--pos'):css('--neg')),borderRadius:3,borderSkipped:'start',maxBarThickness:14,categoryPercentage:.9,barPercentage:.9}]},plugins:[zeroLine],
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:700},plugins:{legend:{display:false},tooltip:{...tip(),callbacks:{
+      title:it=>{const t=T[it[0].dataIndex];return (EVENTS[IDX][t[0]]?EVENTS[IDX][t[0]]+' · ':'')+mlab(t[0])+' expiry';},
+      label:it=>{const t=T[it.dataIndex];return [' P&L: '+fmt(t[9],t[10],{sign:1}),' '+dlab(t[1])+' → '+dlab(t[2])+' ('+t[16]+' days)',' Sold '+t[3]+' PE / '+t[4]+' CE · credit '+t[8].toFixed(0)+' pts',' Spot '+nf.format(t[5])+' → '+nf.format(t[6])+' ('+(t[7]>0?'+':'')+t[7]+'%)',' Exit: '+REASON[t[11]]+(t[15]?' · '+t[15]+' roll(s)':''),' IV rank at entry: '+(t[12]==null?'n/a':t[12].toFixed(0))];}}}},
+      scales:{x:{grid:{display:false},border:{color:css('--axis')},ticks:{autoSkip:false,maxRotation:0,callback:function(v,i){const l=T[i][0];return (i===0||T[i-1][0].slice(0,4)!==l.slice(0,4))?l.slice(0,4):null;}}},y:{grid:{color:css('--grid')},border:{display:false},ticks:{callback:axisFmt}}}}});
+}
+function pain(){
+  const T=[...V('base').trades].sort((a,b)=>a[9]-b[9]).slice(0,5);
+  const H=Object.fromEntries(V('hold_exp').trades.map(t=>[t[0],t])), P=Object.fromEntries(V('d20_pt25').trades.map(t=>[t[0],t]));
+  document.getElementById('pain').innerHTML=T.map((t,i)=>`<div class="pcard"><div class="rk">#${i+1} worst</div><div class="ev">${EVENTS[IDX][t[0]]||('Spot '+(t[7]>0?'+':'')+t[7]+'% in '+t[16]+' days')}</div><div class="dt">${dlab(t[1])} → ${dlab(t[2])}</div>
+   <div class="pl neg">${fmt(t[9],t[10])}</div>
+   <div class="ln"><span>Strikes</span><b>${t[3]} / ${t[4]}</b></div>
+   <div class="ln"><span>Spot move</span><b>${t[7]>0?'+':''}${t[7]}%</b></div>
+   <div class="ln"><span>Range in trade</span><b>${t[14]}% / +${t[13]}%</b></div>
+   <div class="ln"><span>Held to expiry</span><b class="${H[t[0]]?cls(H[t[0]][9]):''}">${H[t[0]]?fmt(H[t[0]][9],H[t[0]][10],{sign:1}):'–'}</b></div>
+   <div class="ln"><span>20Δ + 25% target</span><b class="${P[t[0]]?cls(P[t[0]][9]):''}">${P[t[0]]?fmt(P[t[0]][9],P[t[0]][10],{sign:1}):'–'}</b></div></div>`).join('');
+}
+
+// ---------- yearly ----------
+function yearly(){
+  const ks=['base','hold_exp','d10_pt0','d20_pt0','d30_pt0','d16_pt25','d20_pt25','d16_pt50','sl200','ic16_5','roll','ivr30'];
+  const yrs=[...new Set(ks.flatMap(k=>Object.keys(V(k).yearly)))].sort();
+  const all=ks.flatMap(k=>Object.values(V(k).yearly)),max=Math.max(...all.map(Math.abs));
+  let h='<thead><tr><th>Variation</th>'+yrs.map(y=>`<th style="text-align:center">${y}</th>`).join('')+'<th>Bad years</th></tr></thead><tbody>';
+  ks.forEach(k=>{const y=V(k).yearly;const bad=yrs.filter(x=>(y[x]??0)<0).length;
+    h+=`<tr class="${k==='base'?'hl':''}" style="cursor:default"><td><b>${NAMES[k]}</b></td>`+yrs.map(x=>y[x]==null?'<td class="c">–</td>':`<td class="c" style="background:${heatColor(y[x],max)}">${y[x]>0?'+':''}${y[x].toFixed(0)}%</td>`).join('')+`<td>${bad} / ${yrs.length}</td></tr>`;});
+  document.getElementById('yr').innerHTML=h+'</tbody>';
+}
+
+// ---------- leaderboard ----------
+let lbSort={k:'sharpe',dir:-1};
+const LBC=[
+  {k:'name',l:'Variation'},{k:'n',l:'Trades'},{k:'win',l:'Win %',f:s=>s.win.toFixed(0)+'%'},
+  {k:'total_pts',l:'Net P&L',f:s=>`<span class="${cls(s.total_pts)}">${fmt(s.total_pts,s.total_rom,{sign:1})}</span>`},
+  {k:'avg_pts',l:'Avg / trade',f:s=>fmt(s.avg_pts,s.avg_rom,{sign:1})},
+  {k:'worst',l:'Worst trade',f:s=>fmt(s.worst,s.worst_rom)},
+  {k:'ann_rom',l:'Annual return',f:s=>s.ann_rom.toFixed(1)+'%',bar:1},
+  {k:'maxdd_rom',l:'Max DD (margin)',f:s=>s.maxdd_rom.toFixed(0)+'%',bar:1},
+  {k:'sharpe',l:'Sharpe',f:s=>(s.sharpe??0).toFixed(2)},{k:'pf',l:'Profit factor',f:s=>s.pf==null?'∞':s.pf.toFixed(2)},{k:'avg_days',l:'Avg days',f:s=>s.avg_days.toFixed(0)}];
+function leaderboard(){
+  const rows=ALLK.filter(k=>V(k)).map(k=>({k,s:V(k)}));
+  rows.sort((a,b)=>{const ka=lbSort.k;if(ka==='name') return lbSort.dir*NAMES[a.k].localeCompare(NAMES[b.k]); return lbSort.dir*(((a.s[ka]??-1e9))-((b.s[ka]??-1e9)));});
+  const mxR=Math.max(...rows.map(r=>Math.abs(r.s.ann_rom))),mxD=Math.max(...rows.map(r=>Math.abs(r.s.maxdd_rom)));
+  let h='<thead><tr>'+LBC.map(c=>`<th><button data-k="${c.k}">${c.l}${lbSort.k===c.k?(lbSort.dir<0?' ↓':' ↑'):''}</button></th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(({k,s})=>{h+=`<tr data-k="${k}" class="${k==='base'?'hl':''}" title="Add to playground">`+LBC.map(c=>{
+    if(c.k==='name') return `<td><b>${NAMES[k]}</b><span class="grp">${GROUP[k]}</span></td>`;
+    if(c.k==='n') return `<td>${s.n}</td>`;
+    let v=c.f(s); if(c.bar){const w=Math.round(Math.abs(s[c.k])/(c.k==='ann_rom'?mxR:mxD)*70); v+=`<span class="mini" style="width:${w}px;background:${s[c.k]<0?'var(--neg)':'var(--pos)'}"></span>`;}
+    return `<td>${v}</td>`;}).join('')+'</tr>';});
+  const t=document.getElementById('lb'); t.innerHTML=h+'</tbody>';
+  t.querySelectorAll('th button').forEach(b=>b.onclick=()=>{const k=b.dataset.k; lbSort={k,dir:lbSort.k===k?-lbSort.dir:(k==='name'||k==='avg_days'?1:-1)}; leaderboard();});
+  t.querySelectorAll('tbody tr').forEach(r=>r.onclick=()=>{const k=r.dataset.k; if(!play.includes(k)){togglePlay(k);} document.getElementById('r4').scrollIntoView({behavior:'smooth'});});
+}
+
+// ---------- compare ----------
+function compare(){
+  const ks=['base','hold_exp','d16_pt50','d20_pt25','sl100','ic16_5','roll','ivr30'];
+  const m=[['win','Win %',v=>v.toFixed(0)+'%'],['ann_rom','Return / yr',v=>v.toFixed(1)+'%'],['maxdd_rom','Max DD',v=>v.toFixed(0)+'%'],['sharpe','Sharpe',v=>(v??0).toFixed(2)]];
+  let h='<thead><tr><th></th><th colspan="4" style="text-align:center;color:var(--ink);border-left:1px solid var(--border)">NIFTY</th><th colspan="4" style="text-align:center;color:var(--ink);border-left:1px solid var(--border)">BANKNIFTY</th></tr><tr><th>Variation</th>'+[0,1].map(()=>m.map((x,i)=>`<th style="${i===0?'border-left:1px solid var(--border)':''}">${x[1]}</th>`).join('')).join('')+'</tr></thead><tbody>';
+  ks.forEach(k=>{h+=`<tr class="${k==='base'?'hl':''}" style="cursor:default"><td><b>${NAMES[k]}</b></td>`+['NIFTY','BANKNIFTY'].flatMap(u=>m.map(x=>{const s=D[u].v[k];const v=s?s[x[0]]:null;return `<td style="${x[0]==='win'?'border-left:1px solid var(--border)':''}" class="${x[0]==='ann_rom'||x[0]==='sharpe'?cls(v):''}">${v==null?'–':x[2](v)}</td>`;})).join('')+'</tr>';});
+  document.getElementById('cmp').innerHTML=h+'</tbody>';
+}
+
+// ---------- verdict ----------
+function verdict(){
+  const b=V('base'),h=V('hold_exp'),p25=V('d20_pt25'),p50=V('d16_pt50'),s1=V('sl100'),ic=V('ic16_5'),hi=V('ivr30'),lo=V('ivr_lt30'),ro=V('roll');
+  const o=D[IDX==='NIFTY'?'BANKNIFTY':'NIFTY'].v;
+  const T=[
+    ['The 21-DTE exit is the edge',`Classic made ${fmt(b.total_pts,b.total_rom,{sign:1})}; holding the same trades to expiry made ${fmt(h.total_pts,h.total_rom,{sign:1})}. On ${IDX==='NIFTY'?'BANKNIFTY':'NIFTY'} it's the same story (${o.base.ann_rom.toFixed(1)}% vs ${o.hold_exp.ann_rom.toFixed(1)}% a year). The last 3 weeks are where strangles die.`],
+    ['Take profits early, not late',`A 25% target on a 20Δ strangle had Sharpe ${p25.sharpe} vs ${b.sharpe}, a ${p25.win}% win rate and a smaller drawdown (${p25.maxdd_rom.toFixed(0)}% vs ${b.maxdd_rom.toFixed(0)}%). The famous 50% target didn't help here (Sharpe ${p50.sharpe}).`],
+    ['Tight stops kill strangles',`A stop at 1× credit turned a winning system into ${s1.ann_rom.toFixed(1)}% a year. Strangles get tested often and then recover; tight stops lock in the temporary losses.`],
+    ['Iron condors aren\'t a free lunch',`5Δ wings cost premium every single month: annual return on (much lower) margin fell to ${ic.ann_rom.toFixed(1)}% vs ${b.ann_rom.toFixed(1)}%, and Sharpe to ${ic.sharpe} vs ${b.sharpe}. Wings cap the black swan, but they eat a big chunk of the edge.`],
+    ['Sell when premium is rich',`Entering only when IV rank ≥ 30 averaged ${fmt(hi.avg_pts,hi.avg_rom,{sign:1})} per trade vs ${fmt(lo.avg_pts,lo.avg_rom,{sign:1})} when IV rank was below 30. Much better trades, but only ${hi.n} of ${b.n} months qualify, so total return is ${hi.ann_rom<b.ann_rom?'lower':'similar'} (${hi.ann_rom.toFixed(1)}% a year vs ${b.ann_rom.toFixed(1)}%). Best used to size up, not to sit out.`],
+    ['Respect the tail',`Even the Classic saw a ${b.maxdd_rom.toFixed(0)}% mark-to-market drawdown on margin (${fmt(b.maxdd_pts,b.maxdd_rom)}). Size small: keep 2–3× the exchange margin per lot so you can survive the next COVID-style week.`]
+  ];
+  document.getElementById('takes').innerHTML=T.map((t,i)=>`<div class="take"><div class="num">${i+1}</div><div><h4>${t[0]}</h4><p>${t[1]}</p></div></div>`).join('');
+}
+function method(){
+  const b=V('base');
+  document.getElementById('method').innerHTML=`
+  <p><b>Data.</b> 1-minute OHLC for ${IDX} options (all strikes, all expiries) with spot, IV and Greeks. Monthly expiries only. Only 100-point strikes are used (the most liquid). Monthly cycles with gaps in the dataset (missing expiry data or Greeks at entry) were skipped: ${IDX==='NIFTY'?'Nov &amp; Dec 2021 and Jun 2023 expiries':'Apr–Jun 2020, Jan/Mar/May 2021, Nov 2021 and Mar–Apr 2024 expiries'}.</p>
+  <p><b>Entry.</b> First 1-min bar at or after 10:00 on the trading day whose calendar DTE is nearest the target (45). Strikes chosen by delta from the dataset's Greeks at that minute: the put and call whose |delta| is closest to the target.</p>
+  <p><b>Exit.</b> Time exit at the 15:15 bar on the first trading day with DTE ≤ the exit target. Profit targets and stop losses are checked on every minute bar using the combined position value (3-bar median filter to ignore bad ticks).</p>
+  <p><b>Costs.</b> Slippage of 0.5 pt + 0.5% of price on every leg, each way. Statutory charges by date: STT on sell premium (0.05% → 0.0625% Apr-23 → 0.1% Oct-24 → 0.15% Apr-26), exchange charges, SEBI fee, 18% GST, stamp duty, ₹20/order brokerage. Average round-trip cost for the Classic: ${b.avg_cost.toFixed(1)} pts.</p>
+  <p><b>Margin &amp; returns.</b> Margin is approximated as 12% of notional for naked strangles/straddles and the wing width for iron condors. "Annual return" is the simple sum of per-trade return-on-margin divided by years, with no compounding. Real SPAN margins vary; use these numbers for comparison, not as promises.</p>
+  <p><b>Drawdown.</b> Daily mark-to-market equity at the 15:15 bar, including open trades. Intraday extremes (e.g. 4 Jun 2024) can be worse than shown.</p>
+  <p><b>IV rank.</b> ATM implied volatility of the ~45-DTE monthly at 10:00 each day, ranked against its trailing 252-day range (needs 60 days of history, so the first few cycles have no IV rank).</p>
+  <p><b>₹ figures.</b> Points × the lot qty in the top bar (constant through history). Historical lot sizes changed several times; edit the box to match today's lot.</p>
+  <p><b>Rolling.</b> Checked daily at 15:15: if either short strike's |delta| ≥ 0.30, the untested side is rolled to the 16Δ strike (never past the tested strike), at most twice per cycle.</p>
+  <p><b>Not modelled.</b> Bid-ask spreads beyond the slippage assumption, margin calls, liquidity during circuit-breaker days, taxes on profits, and execution risk. This is a research study, not investment advice.</p>`;
+}
+
+function renderAll(){
+  setDefaults(); hero(); decay(); r1(); renderHeats(); r2(); r3(); playground(); trades(); pain(); yearly(); leaderboard(); compare(); verdict(); method();
+}
+// controls
+function seg(id,cb){document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(b.dataset.v);});}
+seg('segIdx',v=>{IDX=v;document.getElementById('lot').value=LOT[IDX];renderAll();});
+seg('segUnit',v=>{UNIT=v;renderAll();});
+document.getElementById('lot').oninput=e=>{const n=parseInt(e.target.value);if(n>0){LOT[IDX]=n;renderAll();}};
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;r.setAttribute('data-theme',r.getAttribute('data-theme')==='dark'?'light':'dark');renderAll();};
+// reveal
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),{threshold:.08});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+const Q=new URLSearchParams(location.search);
+if(Q.get('theme')) document.documentElement.setAttribute('data-theme',Q.get('theme'));
+if(Q.get('unit')){UNIT=Q.get('unit');document.querySelectorAll('#segUnit button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===UNIT));}
+if(Q.get('idx')&&D[Q.get('idx')]){IDX=Q.get('idx');document.getElementById('lot').value=LOT[IDX];document.querySelectorAll('#segIdx button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===IDX));}
+renderAll();
+})();
+</script>
+</body>
+</html>
