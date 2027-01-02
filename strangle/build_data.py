@@ -11,7 +11,8 @@ STAT_KEYS = ['n', 'skipped', 'win', 'total_pts', 'avg_pts', 'avg_win', 'avg_loss
              'maxdd_rom', 'total_rom', 'ann_rom', 'avg_rom', 'worst_rom', 'calmar', 'sharpe', 'avg_days', 'avg_credit',
              'avg_credit_pct', 'avg_cost', 'reasons', 'yearly']
 out = {}
-for U in ['NIFTY', 'BANKNIFTY']:
+# for U in ['NIFTY','BANKNIFTY']:
+for U in ['NIFTY']:
     S = json.load(open(f'stats_{U}.json'))
     d = {'days': S['days'], 'v': {}, 'grid': {}}
     for k, s in S['variants'].items():
